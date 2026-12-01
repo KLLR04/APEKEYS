@@ -17,7 +17,7 @@ interface Props {
   usuario: Usuario | null // null = usuario nuevo
   usuarios: Usuario[]
   regiones: Region[]
-  sesionId: number
+  sesionEmail: string
   esUltimoAdmin: (u: Usuario) => boolean
   onGuardar: (datos: Omit<Usuario, 'id'>) => Promise<boolean>
   onCancelar: () => void
@@ -27,7 +27,7 @@ export default function FormularioUsuario({
   usuario,
   usuarios,
   regiones,
-  sesionId,
+  sesionEmail,
   esUltimoAdmin,
   onGuardar,
   onCancelar,
@@ -99,7 +99,7 @@ export default function FormularioUsuario({
     }
 
     // Protecciones para no quedarse sin administradores.
-    if (usuario && usuario.id === sesionId && (!valores.activo || valores.rol !== 'admin')) {
+    if (usuario && usuario.email === sesionEmail && (!valores.activo || valores.rol !== 'admin')) {
       ponerError('rol', 'Conserva tu propia cuenta activa como administrador.')
       return
     }

@@ -36,6 +36,15 @@ export function validarCorreo(valor: string): string | null {
   return null
 }
 
+// Login: solo se revisa la forma. El dominio se restringe al registrarse, no al entrar
+// (el administrador del backend es admin@fullstack.cl).
+export function validarCorreoLogin(valor: string): string | null {
+  const correo = String(valor || '').trim()
+  if (!correo) return 'El correo es obligatorio.'
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return 'Escribe un correo válido.'
+  return null
+}
+
 export function validarPassword(valor: string): string | null {
   if (!valor) return 'La contraseña es obligatoria.'
   if (valor.length < 4 || valor.length > 10) return 'La contraseña debe tener entre 4 y 10 caracteres.'

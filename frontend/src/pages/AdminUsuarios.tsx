@@ -139,7 +139,7 @@ export default function AdminUsuarios() {
               usuario={edicion.usuario}
               usuarios={usuarios}
               regiones={regionesQ.datos}
-              sesionId={sesion.id}
+              sesionEmail={sesion.email}
               esUltimoAdmin={esUltimoAdmin}
               onGuardar={guardar}
               onCancelar={() => setEdicion(null)}
@@ -205,7 +205,7 @@ export default function AdminUsuarios() {
                     </tr>
                   )}
                   {visibles.map((u) => {
-                    const esYo = sesion?.id === u.id
+                    const esYo = sesion?.email === u.email
                     return (
                       <tr key={u.id}>
                         <td>{u.run}</td>

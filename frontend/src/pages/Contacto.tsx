@@ -28,7 +28,7 @@ export default function Contacto() {
         <section className="card form-card">
           <h2>Formulario de contacto</h2>
           {/* key: cuando termina de cargar la sesión se vuelve a crear el formulario ya prellenado */}
-          <FormularioContacto key={cargando ? 'cargando' : (usuario?.id ?? 'visita')} usuario={usuario} />
+          <FormularioContacto key={cargando ? 'cargando' : (usuario?.email ?? 'visita')} usuario={usuario} />
         </section>
 
         <aside className="card card-body">

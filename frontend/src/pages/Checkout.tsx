@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import Campo from '../components/Campo'
@@ -12,11 +12,10 @@ import { useTitulo } from '../hooks/useTitulo'
 import { listarRegiones } from '../services/contenido'
 import { crearOrden } from '../services/ordenes'
 import { listarProductos, modificarProducto } from '../services/productos'
-import { obtenerUsuario } from '../services/usuarios'
 import { claseControl } from '../utils/formulario'
 import { formatearCLP, precioFinal } from '../utils/formato'
 import { validarCorreo, validarTextoRequerido } from '../utils/validaciones'
-import type { ItemCarrito, LineaOrden, Producto, Region, Usuario } from '../types'
+import type { ItemCarrito, LineaOrden, Producto, Region, Sesion } from '../types'
 
 // Paso 2 de la compra. Carga lo necesario y, cuando está todo, dibuja el formulario
 // con los datos del usuario ya completados (requisito de la rúbrica).
@@ -26,16 +25,14 @@ export default function Checkout() {
   const { items } = useCart()
   const productos = useCarga(listarProductos)
   const regiones = useCarga(listarRegiones)
-  const cargarPerfil = useCallback(() => obtenerUsuario(usuario!.id), [usuario])
-  const perfil = useCarga(cargarPerfil)
   // Al pagar se vacía el carrito; esta bandera evita que la guardia de abajo nos mande
   // de vuelta a /carrito antes de llegar a la página de compra exitosa.
   const [pagado, setPagado] = useState(false)
 
   if (!items.length && !pagado) return <Navigate to="/carrito" replace />
 
-  const error = productos.error ?? regiones.error ?? perfil.error
-  const listo = productos.datos && regiones.datos && perfil.datos
+  const error = productos.error ?? regiones.error
+  const listo = productos.datos && regiones.datos && usuario
 
   return (
     <div className="container">
@@ -54,7 +51,7 @@ export default function Checkout() {
       {!error && !listo && <Cargando />}
       {listo && (
         <FormularioCheckout
-          perfil={perfil.datos!}
+          perfil={usuario!}
           regiones={regiones.datos!}
           productos={productos.datos!}
           items={items}
@@ -66,7 +63,7 @@ export default function Checkout() {
 }
 
 interface PropsFormulario {
-  perfil: Usuario
+  perfil: Sesion
   regiones: Region[]
   productos: Producto[]
   items: ItemCarrito[]
@@ -83,9 +80,10 @@ function FormularioCheckout({ perfil, regiones, productos, items, onPagado }: Pr
     {
       nombre: `${perfil.nombre} ${perfil.apellidos}`.trim(),
       email: perfil.email,
-      direccion: perfil.direccion ?? '',
-      region: perfil.region ?? '',
-      comuna: perfil.comuna ?? '',
+      // El backend no guarda direcciones: se escriben en cada compra.
+      direccion: '',
+      region: '',
+      comuna: '',
       entrega: 'correo',
       simularRechazo: false,
     },
@@ -147,7 +145,6 @@ function FormularioCheckout({ perfil, regiones, productos, items, onPagado }: Pr
           descontados.push(p)
         }
         const orden = await crearOrden({
-          usuarioId: perfil.id,
           usuario: perfil.email,
           fecha: new Date().toISOString(),
           total: detalle.reduce((s, l) => s + l.subtotal, 0),

@@ -8,7 +8,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useFormulario } from '../hooks/useFormulario'
 import { useTitulo } from '../hooks/useTitulo'
 import { destinoSeguro } from '../utils/navegacion'
-import { validarCorreo, validarPassword } from '../utils/validaciones'
+import { validarCorreoLogin } from '../utils/validaciones'
 
 export default function Login() {
   useTitulo('Iniciar sesión | APEKEYS')
@@ -20,7 +20,10 @@ export default function Login() {
 
   const { valores, errores, cambiar, salir, validar, ponerValor } = useFormulario(
     { email: '', password: '' },
-    { email: validarCorreo, password: validarPassword },
+    {
+      email: validarCorreoLogin,
+      password: (v) => (v ? null : 'La contraseña es obligatoria.'),
+    },
   )
 
   // Si ya hay sesión, no tiene sentido mostrar el login.
@@ -79,8 +82,6 @@ export default function Login() {
                   id="password"
                   type="password"
                   name="password"
-                  minLength={4}
-                  maxLength={10}
                   autoComplete="current-password"
                   value={valores.password}
                   onChange={cambiar}
@@ -98,12 +99,6 @@ export default function Login() {
             >
               Crear cuenta
             </Link>
-            <hr />
-            <p className="small text-secondary mb-0">
-              Administrador: <code>admin@duoc.cl / Admin123</code>
-              <br />
-              Cliente: <code>cliente@gmail.com / Cliente123</code>
-            </p>
           </div>
         </div>
         <div className="col-md-6 d-none d-md-block">

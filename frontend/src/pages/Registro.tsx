@@ -10,8 +10,6 @@ import { useTitulo } from '../hooks/useTitulo'
 import { listarRegiones } from '../services/contenido'
 import { destinoSeguro } from '../utils/navegacion'
 import {
-  fechaManualAIso,
-  normalizarRun,
   validarCorreo,
   validarFechaManual,
   validarPassword,
@@ -49,8 +47,8 @@ export default function Registro() {
     },
     {
       run: validarRun,
-      nombre: (v) => validarTextoRequerido(v, 'El nombre', 50, 2),
-      apellidos: (v) => validarTextoRequerido(v, 'Los apellidos', 100, 2),
+      nombre: (v) => validarTextoRequerido(v, 'El nombre', 30, 2),
+      apellidos: (v) => validarTextoRequerido(v, 'Los apellidos', 30, 2),
       email: validarCorreo,
       password: validarPassword,
       password2: (v, todos) => {
@@ -81,18 +79,12 @@ export default function Registro() {
       return
     }
 
+    // El backend solo guarda estos cuatro datos; el resto del formulario se valida pero no se envía.
     const resultado = await registrar({
-      run: normalizarRun(valores.run),
-      nombre: valores.nombre.trim(),
-      apellidos: valores.apellidos.trim(),
       email: valores.email.trim().toLowerCase(),
       password: valores.password,
-      rol: 'cliente', // el registro público siempre crea clientes
-      fechaNacimiento: fechaManualAIso(valores.fechaNacimiento),
-      region: valores.region,
-      comuna: valores.comuna,
-      direccion: valores.direccion.trim(),
-      activo: true,
+      nombre: valores.nombre.trim(),
+      apellido: valores.apellidos.trim(),
     })
 
     if (!resultado.ok) {
@@ -164,7 +156,7 @@ export default function Registro() {
                   id="regNombre"
                   type="text"
                   name="nombre"
-                  maxLength={50}
+                  maxLength={30}
                   autoComplete="given-name"
                   value={valores.nombre}
                   onChange={cambiar}
@@ -178,7 +170,7 @@ export default function Registro() {
                   id="regApellidos"
                   type="text"
                   name="apellidos"
-                  maxLength={100}
+                  maxLength={30}
                   autoComplete="family-name"
                   value={valores.apellidos}
                   onChange={cambiar}

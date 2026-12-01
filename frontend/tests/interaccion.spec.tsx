@@ -40,7 +40,7 @@ function dibujarTarjeta(p: Producto, usuario: Sesion | null, agregar = jasmine.c
 }
 
 describe('<TarjetaProducto />', () => {
-  const cliente: Sesion = { id: 7, nombre: 'Ana', apellidos: 'Pérez', email: 'ana@duoc.cl', rol: 'cliente' }
+  const cliente: Sesion = { nombre: 'Ana', apellidos: 'Pérez', email: 'ana@duoc.cl', rol: 'cliente' }
 
   it('muestra nombre, descuento y enlace a la ficha', () => {
     dibujarTarjeta(producto, cliente)

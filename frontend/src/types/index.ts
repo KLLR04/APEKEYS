@@ -43,8 +43,8 @@ export interface Usuario {
   activo: boolean
 }
 
-// Lo que se guarda como "usuario conectado": nunca incluye la contraseña.
-export type Sesion = Pick<Usuario, 'id' | 'nombre' | 'apellidos' | 'email' | 'rol'>
+// "Usuario conectado": nunca incluye la contraseña. En el backend el email es el identificador.
+export type Sesion = Pick<Usuario, 'nombre' | 'apellidos' | 'email' | 'rol'>
 
 export interface LineaOrden {
   productId: number
@@ -57,7 +57,6 @@ export interface LineaOrden {
 
 export interface Orden {
   id: number
-  usuarioId: number
   usuario: string
   fecha: string
   total: number

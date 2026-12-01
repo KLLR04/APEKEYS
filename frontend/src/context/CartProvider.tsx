@@ -20,7 +20,7 @@ function leer(clave: string): ItemCarrito[] {
 export default function CartProvider({ children }: { children: ReactNode }) {
   const { usuario } = useAuth()
   const { mostrar } = useToast()
-  const clave = `apekeys_carrito_${usuario ? usuario.id : 'invitado'}`
+  const clave = `apekeys_carrito_${usuario ? usuario.email : 'invitado'}`
 
   // El estado recuerda a qué carrito (clave) pertenecen los items. Si cambia el usuario,
   // la clave ya no coincide y se vuelve a leer el carrito de ese usuario desde localStorage.
