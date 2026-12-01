@@ -10,16 +10,6 @@ import { useTitulo } from '../hooks/useTitulo'
 import { destinoSeguro } from '../utils/navegacion'
 import { validarCorreoLogin } from '../utils/validaciones'
 
-// Cuentas de demostración que se muestran bajo el formulario (proyecto de laboratorio).
-// El cliente de prueba lo crea el backend al iniciar (ms-usuario). La del administrador NO está en el
-// código: se escribe en .env.local o .env.production como VITE_DEMO_ADMIN=correo|clave, así la clave
-// real no queda en GitHub. Si esa variable no existe, solo se muestra la del cliente.
-const [adminCorreo, adminClave] = String(import.meta.env.VITE_DEMO_ADMIN ?? '').split('|')
-const CUENTAS_DEMO = [
-  ...(adminCorreo && adminClave ? [{ rol: 'Administrador', claseRol: 'text-bg-warning', correo: adminCorreo, clave: adminClave }] : []),
-  { rol: 'Cliente', claseRol: 'text-bg-success', correo: 'cliente@gmail.com', clave: 'Cliente123' },
-]
-
 export default function Login() {
   useTitulo('Iniciar sesión | APEKEYS')
   const { usuario, iniciarSesion } = useAuth()
@@ -109,24 +99,6 @@ export default function Login() {
             >
               Crear cuenta
             </Link>
-
-            <section className="demo-cuentas" aria-labelledby="demoTitulo">
-              <h2 id="demoTitulo" className="demo-titulo">
-                Cuentas de demostración
-              </h2>
-              {CUENTAS_DEMO.map((c) => (
-                <div className="demo-fila" key={c.rol}>
-                  <span className={`badge ${c.claseRol}`}>{c.rol}</span>
-                  <div className="demo-datos">
-                    <span className="demo-dato-etiqueta">Usuario</span>
-                    <code className="demo-dato">{c.correo}</code>
-                    <span className="demo-dato-etiqueta">Clave</span>
-                    <code className="demo-dato">{c.clave}</code>
-                  </div>
-                </div>
-              ))}
-              <p className="demo-ayuda">Un clic sobre el dato lo selecciona; luego Ctrl+C y Ctrl+V.</p>
-            </section>
           </div>
         </div>
         <div className="col-md-6 d-none d-md-block">
