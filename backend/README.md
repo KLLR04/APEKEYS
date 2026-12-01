@@ -90,7 +90,7 @@ Revisa en <http://localhost:8761> que aparezcan los 5 servicios registrados.
 
 ### Datos iniciales
 
-- **ms-usuario** crea los roles `ADMINISTRADOR` y `CLIENTE` y un administrador inicial (`admin@fullstack.cl`).
+- **ms-usuario** crea los roles `ADMINISTRADOR` y `CLIENTE` y un administrador inicial (`admin@duoc.cl`).
 - **ms-catalogo** carga 5 categorías y los 5 juegos de ejemplo del frontend **solo si la base está vacía**.
 
 > Si ya tenías `db_catalogo` de una versión anterior (sin `codigo`, `plataforma`, etc.), bórrala
