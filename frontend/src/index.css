@@ -78,6 +78,17 @@ h3 { font-size: 1.15rem; }
 .breadcrumb a { color: #a9cfff; }
 .bg-login { background-color: #212529; }
 
+/* Cuentas de demostración bajo el formulario de inicio de sesión */
+.demo-cuentas { margin-top: 1.25rem; padding: 0.9rem 1rem 0.75rem; border: 1px dashed var(--bs-border-color); border-radius: 0.75rem; background: rgba(114, 242, 168, 0.05); }
+.demo-titulo { margin: 0 0 0.6rem; font-family: var(--ape-fuente-titulo); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #72f2a8; }
+.demo-fila { display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start; padding: 0.55rem 0; border-top: 1px solid var(--bs-border-color); }
+.demo-fila:first-of-type { border-top: 0; padding-top: 0; }
+.demo-datos { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.3rem 0.6rem; width: 100%; }
+.demo-dato-etiqueta { font-size: 0.75rem; color: var(--bs-secondary-color); }
+.demo-dato { justify-self: start; max-width: 100%; overflow-wrap: anywhere; padding: 0.15rem 0.55rem; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.85rem; color: #f5f7fb; background: #0b1018; border: 1px solid var(--bs-border-color); border-radius: 0.4rem; user-select: all; cursor: copy; }
+.demo-dato:hover { border-color: #72f2a8; }
+.demo-ayuda { margin: 0.4rem 0 0; font-size: 0.72rem; color: var(--bs-secondary-color); }
+
 /* ---- Carrusel propio (React): todas las diapositivas en una pista que se desplaza ---- */
 .carousel-pista { display: flex; transition: transform 0.6s ease-in-out; }
 .carousel-pista > .carousel-item { display: block; float: none; margin-right: 0; flex: 0 0 100%; }

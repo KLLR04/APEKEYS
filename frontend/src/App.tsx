@@ -49,13 +49,9 @@ function App() {
           <Route path="/compra/fallida" element={<CompraFallida />} />
         </Route>
 
-        {/* Solo administrador y vendedor (el vendedor ve todo en modo consulta) */}
-        <Route element={<RutaProtegida roles={['admin', 'vendedor']} />}>
-          <Route path="/admin" element={<AdminPanel />} />
-        </Route>
-
         {/* Solo administrador */}
         <Route element={<RutaProtegida roles={['admin']} />}>
+          <Route path="/admin" element={<AdminPanel />} />
           <Route path="/admin/usuarios" element={<AdminUsuarios />} />
           <Route path="/admin/categorias" element={<AdminCategorias />} />
         </Route>

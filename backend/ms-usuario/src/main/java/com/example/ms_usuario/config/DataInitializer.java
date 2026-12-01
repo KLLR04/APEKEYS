@@ -18,6 +18,10 @@ public class DataInitializer implements CommandLineRunner {
     public static final String ROL_ADMINISTRADOR = "ADMINISTRADOR";
     public static final String ROL_CLIENTE = "CLIENTE";
 
+    // cliente de laboratorio para las demostraciones
+    private static final String CLIENTE_DEMO_EMAIL = "cliente@gmail.com";
+    private static final String CLIENTE_DEMO_PASSWORD = "Cliente123";
+
     private final TipoUsuarioRepository tipoUsuarioRepository;
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
@@ -50,7 +54,7 @@ public class DataInitializer implements CommandLineRunner {
 
         // crear los tipos de usuario base si no existen
         TipoUsuario administrador = buscarOCrearTipo(ROL_ADMINISTRADOR);
-        buscarOCrearTipo(ROL_CLIENTE);
+        TipoUsuario cliente = buscarOCrearTipo(ROL_CLIENTE);
 
         // crear el usuario administrador inicial si no existe
         String email = adminEmail.trim().toLowerCase(Locale.ROOT);
@@ -65,6 +69,19 @@ public class DataInitializer implements CommandLineRunner {
             admin.setTipoUsuario(administrador);
 
             usuarioRepository.save(admin);
+        }
+
+        // cuenta de cliente de demostracion (la muestra la pantalla de inicio de sesion del frontend)
+        if (!usuarioRepository.existsById(CLIENTE_DEMO_EMAIL)) {
+
+            Usuario demo = new Usuario();
+            demo.setEmail(CLIENTE_DEMO_EMAIL);
+            demo.setPassword(passwordEncoder.encode(CLIENTE_DEMO_PASSWORD));
+            demo.setNombre("Camila");
+            demo.setApellido("Rojas Pérez");
+            demo.setTipoUsuario(cliente);
+
+            usuarioRepository.save(demo);
         }
     }
 

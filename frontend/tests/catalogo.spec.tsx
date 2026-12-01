@@ -1,5 +1,5 @@
 // Pruebas de renderizado de listas y renderizado condicional sobre la página Catálogo.
-// La API se simula con un "fetch" falso, así no hace falta levantar json-server.
+// La API se simula con un "fetch" falso, así no hace falta levantar el backend.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import Catalogo from '../src/pages/Catalogo'
@@ -25,6 +25,14 @@ const datos: Producto[] = [
   crear(4, 'Oculto', { activo: false }),
 ]
 
+// El backend entrega otra forma: el servicio la traduce al tipo Producto del front.
+const respuestaBackend = datos.map(({ id, categoria, activo, ...p }) => ({
+  ...p,
+  idProducto: id,
+  categoria: { idCategoria: 1, nombre: categoria, descripcion: '' },
+  disponibilidad: activo ? 'S' : 'N',
+}))
+
 function dibujarCatalogo(props: { soloOfertas?: boolean } = {}) {
   const auth = { usuario: null, cargando: false, sesionCerrada: false } as AuthValor
   const carrito = { items: [], totalUnidades: 0, agregar: () => {} } as unknown as CartValor
@@ -41,7 +49,7 @@ function dibujarCatalogo(props: { soloOfertas?: boolean } = {}) {
 
 describe('<Catalogo /> (renderizado de listas)', () => {
   it('dibuja una tarjeta por cada producto activo del conjunto de datos', async () => {
-    spyOn(window, 'fetch').and.callFake(async () => new Response(JSON.stringify(datos), { status: 200 }))
+    spyOn(window, 'fetch').and.callFake(async () => new Response(JSON.stringify(respuestaBackend), { status: 200 }))
     dibujarCatalogo()
     await screen.findByText('3 productos encontrados')
     const titulos = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
@@ -50,7 +58,7 @@ describe('<Catalogo /> (renderizado de listas)', () => {
   })
 
   it('la vista de ofertas solo lista los productos con precio rebajado', async () => {
-    spyOn(window, 'fetch').and.callFake(async () => new Response(JSON.stringify(datos), { status: 200 }))
+    spyOn(window, 'fetch').and.callFake(async () => new Response(JSON.stringify(respuestaBackend), { status: 200 }))
     dibujarCatalogo({ soloOfertas: true })
     await screen.findByText('1 producto encontrado')
     expect(screen.getByText('Beta')).toBeTruthy()
@@ -58,7 +66,7 @@ describe('<Catalogo /> (renderizado de listas)', () => {
   })
 
   it('el buscador filtra la lista mientras el usuario escribe', async () => {
-    spyOn(window, 'fetch').and.callFake(async () => new Response(JSON.stringify(datos), { status: 200 }))
+    spyOn(window, 'fetch').and.callFake(async () => new Response(JSON.stringify(respuestaBackend), { status: 200 }))
     dibujarCatalogo()
     await screen.findByText('3 productos encontrados')
     fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'gam' } })
@@ -69,7 +77,7 @@ describe('<Catalogo /> (renderizado de listas)', () => {
 
 describe('<Catalogo /> (renderizado condicional del error)', () => {
   it('no muestra mensaje de error cuando la API responde bien', async () => {
-    spyOn(window, 'fetch').and.callFake(async () => new Response(JSON.stringify(datos), { status: 200 }))
+    spyOn(window, 'fetch').and.callFake(async () => new Response(JSON.stringify(respuestaBackend), { status: 200 }))
     dibujarCatalogo()
     await screen.findByText('3 productos encontrados')
     expect(screen.queryByRole('alert')).toBeNull()
@@ -79,7 +87,7 @@ describe('<Catalogo /> (renderizado condicional del error)', () => {
     spyOn(window, 'fetch').and.rejectWith(new TypeError('Failed to fetch'))
     dibujarCatalogo()
     const alerta = await screen.findByRole('alert')
-    expect(alerta.textContent).toMatch(/npm run api/)
+    expect(alerta.textContent).toMatch(/No se pudo conectar/)
     await waitFor(() => expect(screen.queryByText(/productos encontrados/)).toBeNull())
   })
 })

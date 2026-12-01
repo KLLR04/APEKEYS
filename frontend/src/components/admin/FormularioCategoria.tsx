@@ -3,7 +3,6 @@ import type { FormEvent } from 'react'
 import Campo from '../Campo'
 import { claseControl } from '../../utils/formulario'
 import { useFormulario } from '../../hooks/useFormulario'
-import { SIN_CATEGORIA } from '../../services/categorias'
 import { validarTextoRequerido } from '../../utils/validaciones'
 import type { Categoria } from '../../types'
 
@@ -29,14 +28,14 @@ export default function FormularioCategoria({ categoria, categorias, onGuardar, 
   const otras = categorias.filter((c) => c.id !== categoria?.id)
 
   const { valores, errores, cambiar, salir, validar } = useFormulario(
-    { nombre: categoria?.nombre ?? '' },
+    { nombre: categoria?.nombre ?? '', descripcion: categoria?.descripcion ?? '' },
     {
       nombre: (v) => {
         const base = validarTextoRequerido(v, 'El nombre', 40, 2)
         if (base) return base
-        if (clave(v) === clave(SIN_CATEGORIA)) return `"${SIN_CATEGORIA}" es un nombre reservado por el sistema.`
         return otras.some((c) => clave(c.nombre) === clave(v)) ? 'Ya existe una categoría con ese nombre.' : null
       },
+      descripcion: (v) => validarTextoRequerido(v, 'La descripción', 100),
     },
   )
 
@@ -52,7 +51,7 @@ export default function FormularioCategoria({ categoria, categorias, onGuardar, 
       setMensaje('Revisa los campos marcados en rojo.')
       return
     }
-    await onGuardar({ nombre: valores.nombre.trim() })
+    await onGuardar({ nombre: valores.nombre.trim(), descripcion: valores.descripcion.trim() })
   }
 
   return (
@@ -69,7 +68,6 @@ export default function FormularioCategoria({ categoria, categorias, onGuardar, 
           <Campo
             etiqueta="Nombre"
             htmlFor="catNombre"
-            ayuda={editando ? 'Si lo cambias, los productos de esta categoría se actualizan solos.' : undefined}
             error={errores.nombre}
           >
             <input
@@ -80,6 +78,19 @@ export default function FormularioCategoria({ categoria, categorias, onGuardar, 
               maxLength={40}
               placeholder="Ej: Estrategia"
               value={valores.nombre}
+              onChange={cambiar}
+              onBlur={salir}
+            />
+          </Campo>
+
+          <Campo etiqueta="Descripción" htmlFor="catDescripcion" error={errores.descripcion}>
+            <input
+              className={claseControl(errores.descripcion)}
+              id="catDescripcion"
+              type="text"
+              name="descripcion"
+              maxLength={100}
+              value={valores.descripcion}
               onChange={cambiar}
               onBlur={salir}
             />

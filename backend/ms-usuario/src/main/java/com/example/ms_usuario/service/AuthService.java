@@ -82,4 +82,32 @@ public class AuthService {
                 rol
         );
     }
+
+    // renovar la sesion: recibe el email del token que sigue vigente y entrega uno nuevo
+    // el rol se vuelve a leer de la base, por si cambio desde el login
+    public LoginResponseDTO renovar(String email) {
+
+        Usuario usuario = usuarioRepository
+                .findById(email)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "La cuenta ya no existe"
+                ));
+
+        String rol = usuario.getTipoUsuario()
+                .getDescripcion()
+                .trim()
+                .toUpperCase(Locale.ROOT);
+
+        String token = jwtService.generarToken(usuario.getEmail(), rol);
+
+        return new LoginResponseDTO(
+                token,
+                "Bearer",
+                usuario.getEmail(),
+                usuario.getNombre(),
+                usuario.getApellido(),
+                rol
+        );
+    }
 }

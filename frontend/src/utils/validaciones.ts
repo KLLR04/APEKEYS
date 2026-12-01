@@ -77,6 +77,8 @@ export function validarPrecio(valor: string): string | null {
   const precio = Number(valor)
   if (!Number.isFinite(precio)) return 'El precio debe ser un número.'
   if (precio <= 0) return 'El precio debe ser mayor a cero.'
+  if (!Number.isInteger(precio)) return 'El precio debe ser un número entero (sin decimales).'
+  if (precio > 999999) return 'El precio no puede superar 999999.'
   return null
 }
 
@@ -84,6 +86,7 @@ export function validarStock(valor: string, etiqueta = 'El stock'): string | nul
   if (estaVacio(valor)) return `${etiqueta} es obligatorio.`
   const stock = Number(valor)
   if (!Number.isInteger(stock)) return `${etiqueta} debe ser un número entero.`
+  if (stock > 999999) return `${etiqueta} no puede superar 999999.`
   if (stock < 0) return `${etiqueta} no puede ser negativo.`
   return null
 }
@@ -125,14 +128,11 @@ export function fechaManualAIso(valor: string) {
   return partes ? `${partes[3]}-${partes[2]}-${partes[1]}` : ''
 }
 
+// El backend solo guarda direcciones de internet (columna de 500 caracteres).
 export function validarUrlImagen(valor: string): string | null {
   const url = String(valor || '').trim()
   if (!url) return null
-  if (url.startsWith('data:image/')) return null
-  // Imágenes guardadas dentro del proyecto (carpeta public/img), ej. /img/productos/juego.webp
-  if (/^\/img\/[\w./-]+\.(png|jpe?g|webp|gif)$/i.test(url)) return null
   if (url.length > 500) return 'La URL admite un máximo de 500 caracteres.'
-  if (!/^https?:\/\/.+/i.test(url))
-    return 'La imagen debe ser una URL que empiece con http:// o https://, una ruta /img/... o un archivo subido.'
+  if (!/^https?:\/\/\S+$/i.test(url)) return 'La imagen debe ser una URL que empiece con http:// o https://'
   return null
 }

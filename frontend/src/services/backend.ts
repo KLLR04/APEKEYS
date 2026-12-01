@@ -4,6 +4,17 @@ import { ErrorApi } from './api'
 // La dirección sale de .env.local (VITE_API_URL). Si no existe, se usa el gateway local.
 const BASE = import.meta.env?.VITE_API_URL ?? 'http://localhost:8080/api'
 
+// Aviso que escucha AuthProvider para cerrar la sesión cuando el token ya no sirve.
+export const SESION_VENCIDA = 'apekeys:sesion-vencida'
+
+const MENSAJES: Record<number, string> = {
+  400: 'El servidor rechazó los datos. Revisa los campos.',
+  401: 'Tu sesión venció. Vuelve a iniciar sesión.',
+  403: 'No tienes permiso para esta acción.',
+  409: 'No se puede: hay un dato repetido o en uso.',
+  503: 'El servidor está iniciando. Espera un momento.',
+}
+
 interface Opciones {
   metodo?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   datos?: unknown
@@ -27,7 +38,11 @@ export async function pedirBackend<T>(ruta: string, { metodo = 'GET', datos, tok
     throw new ErrorApi('No se pudo conectar con el servidor.', 0)
   }
   if (!respuesta.ok) {
-    throw new ErrorApi(`El servidor respondió ${respuesta.status}.`, respuesta.status)
+    if (respuesta.status === 401 && token) window.dispatchEvent(new Event(SESION_VENCIDA))
+    const mensaje = MENSAJES[respuesta.status] ?? `El servidor respondió ${respuesta.status}.`
+    throw new ErrorApi(mensaje, respuesta.status)
   }
+  // 204 = salió bien y no hay contenido (así responden los DELETE).
+  if (respuesta.status === 204) return undefined as T
   return (await respuesta.json()) as T
 }

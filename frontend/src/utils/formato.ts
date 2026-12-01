@@ -10,9 +10,9 @@ export const formatearFechaLarga = (iso: string) =>
   new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' })
 
 export const etiquetaRol = (rol: string) =>
-  ({ admin: 'Administrador', cliente: 'Cliente', vendedor: 'Vendedor' })[rol] ?? rol
+  ({ admin: 'Administrador', cliente: 'Cliente' })[rol] ?? rol
 
-export const esPersonal = (rol?: string) => rol === 'admin' || rol === 'vendedor'
+export const esPersonal = (rol?: string) => rol === 'admin'
 
 // Ofertas: el precio que realmente se cobra es el de oferta cuando existe y es menor.
 export const enOferta = (p: { precio: number; precioOferta?: number | null }) =>

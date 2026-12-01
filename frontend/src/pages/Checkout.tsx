@@ -11,7 +11,7 @@ import { useFormulario } from '../hooks/useFormulario'
 import { useTitulo } from '../hooks/useTitulo'
 import { listarRegiones } from '../services/contenido'
 import { crearOrden } from '../services/ordenes'
-import { listarProductos, modificarProducto } from '../services/productos'
+import { listarProductos } from '../services/productos'
 import { claseControl } from '../utils/formulario'
 import { formatearCLP, precioFinal } from '../utils/formato'
 import { validarCorreo, validarTextoRequerido } from '../utils/validaciones'
@@ -135,15 +135,8 @@ function FormularioCheckout({ perfil, regiones, productos, items, onPagado }: Pr
         })
       }
 
-      // Se descuenta el stock y luego se registra la orden. Si algo falla a mitad de
-      // camino, se devuelve el stock que ya se había descontado.
-      const descontados: Producto[] = []
+      // El stock no se descuenta desde el navegador: lo hace ms-pedidos al crear el pedido.
       try {
-        for (const linea of detalle) {
-          const p = actuales.find((x) => x.id === linea.productId)!
-          await modificarProducto(p.id, { stock: p.stock - linea.cantidad })
-          descontados.push(p)
-        }
         const orden = await crearOrden({
           usuario: perfil.email,
           fecha: new Date().toISOString(),
@@ -163,8 +156,7 @@ function FormularioCheckout({ perfil, regiones, productos, items, onPagado }: Pr
         vaciar()
         navigate(`/compra/exitosa/${orden.id}`, { replace: true })
       } catch {
-        for (const p of descontados) await modificarProducto(p.id, { stock: p.stock }).catch(() => {})
-        navigate('/compra/fallida', { state: { motivo: 'No pudimos registrar la compra. No se descontó stock.' } })
+        navigate('/compra/fallida', { state: { motivo: 'No pudimos registrar la compra.' } })
       }
     } catch (err) {
       setAviso(err instanceof Error ? err.message : 'No se pudo conectar con la API.')

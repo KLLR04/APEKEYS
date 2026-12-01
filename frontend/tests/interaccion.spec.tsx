@@ -116,15 +116,23 @@ describe('useFormulario (estado del formulario)', () => {
 })
 
 describe('servicios de la API (fetch simulado)', () => {
-  it('listarProductos pide /api/productos y devuelve el JSON', async () => {
-    const espia = spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify([producto]), { status: 200 }))
+  it('listarProductos pide /api/productos y traduce la respuesta del backend', async () => {
+    const delBackend = {
+      idProducto: 1,
+      nombre: 'Juego de prueba',
+      categoria: { idCategoria: 2, nombre: 'Acción', descripcion: '' },
+      disponibilidad: 'S',
+    }
+    const espia = spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify([delBackend]), { status: 200 }))
     const lista = await listarProductos()
-    expect(espia.calls.mostRecent().args[0]).toBe('/api/productos')
+    expect(String(espia.calls.mostRecent().args[0])).toMatch(/\/api\/productos$/)
+    expect(lista[0].categoria).toBe('Acción')
+    expect(lista[0].activo).toBeTrue()
     expect(lista[0].nombre).toBe('Juego de prueba')
   })
 
   it('traduce un error de conexión a un mensaje claro', async () => {
     spyOn(window, 'fetch').and.rejectWith(new TypeError('Failed to fetch'))
-    await expectAsync(listarProductos()).toBeRejectedWithError(/npm run api/)
+    await expectAsync(listarProductos()).toBeRejectedWithError(/No se pudo conectar/)
   })
 })

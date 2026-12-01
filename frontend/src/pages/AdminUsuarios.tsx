@@ -8,14 +8,7 @@ import { useCarga } from '../hooks/useCarga'
 import { useTitulo } from '../hooks/useTitulo'
 import { useToast } from '../hooks/useToast'
 import { useConfirmar } from '../hooks/useConfirmar'
-import { listarRegiones } from '../services/contenido'
-import {
-  actualizarUsuario,
-  crearUsuario,
-  eliminarUsuario,
-  listarUsuarios,
-  modificarUsuario,
-} from '../services/usuarios'
+import { actualizarUsuario, crearUsuario, eliminarUsuario, listarUsuarios } from '../services/usuarios'
 import { etiquetaRol } from '../utils/formato'
 import type { Usuario } from '../types'
 
@@ -26,7 +19,6 @@ export default function AdminUsuarios() {
   const confirmar = useConfirmar()
   const navigate = useNavigate()
   const usuariosQ = useCarga(listarUsuarios)
-  const regionesQ = useCarga(listarRegiones)
   const usuarios = usuariosQ.datos ?? []
 
   const [edicion, setEdicion] = useState<{ usuario: Usuario | null; clave: number } | null>(null)
@@ -61,14 +53,6 @@ export default function AdminUsuarios() {
     return usuarios.filter((x) => x.rol === 'admin' && x.activo).length <= 1
   }
 
-  function alternar(u: Usuario) {
-    if (u.activo && esUltimoAdmin(u)) {
-      mostrar('Debe quedar al menos un administrador activo.', true)
-      return
-    }
-    ejecutar(() => modificarUsuario(u.id, { activo: !u.activo }), u.activo ? 'Usuario desactivado' : 'Usuario activado')
-  }
-
   async function eliminar(u: Usuario) {
     if (esUltimoAdmin(u)) {
       mostrar('Debe quedar al menos un administrador activo.', true)
@@ -89,12 +73,12 @@ export default function AdminUsuarios() {
   const visibles = usuarios
     .filter((u) => {
       const coincideTexto =
-        !termino || [u.run, u.nombre, u.apellidos, u.email, u.comuna].join(' ').toLowerCase().includes(termino)
+        !termino || [u.nombre, u.apellidos, u.email].join(' ').toLowerCase().includes(termino)
       return coincideTexto && (!rol || u.rol === rol)
     })
     .sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es'))
 
-  const error = usuariosQ.error || regionesQ.error
+  const error = usuariosQ.error
 
   return (
     <div className="container">
@@ -102,13 +86,12 @@ export default function AdminUsuarios() {
         <div>
           <span className="eyebrow">Administración</span>
           <h1>Mantenedor de usuarios</h1>
-          <p>Gestiona las cuentas de administradores, vendedores y clientes.</p>
+          <p>Gestiona las cuentas de administradores y clientes.</p>
         </div>
         <div className="admin-actions">
           <button
             className="btn btn-primary"
             type="button"
-            disabled={!regionesQ.datos}
             onClick={() => setEdicion({ usuario: null, clave: Date.now() })}
           >
             Nuevo usuario
@@ -133,12 +116,11 @@ export default function AdminUsuarios() {
         <AdminNav activo="usuarios" />
 
         <section>
-          {edicion && regionesQ.datos && sesion && (
+          {edicion && sesion && (
             <FormularioUsuario
               key={edicion.clave}
               usuario={edicion.usuario}
               usuarios={usuarios}
-              regiones={regionesQ.datos}
               sesionEmail={sesion.email}
               esUltimoAdmin={esUltimoAdmin}
               onGuardar={guardar}
@@ -164,7 +146,7 @@ export default function AdminUsuarios() {
                   id="userSearch"
                   type="search"
                   maxLength={60}
-                  placeholder="RUN, nombre, correo o comuna"
+                  placeholder="Nombre o correo"
                   value={texto}
                   onChange={(e) => setTexto(e.target.value)}
                 />
@@ -174,7 +156,6 @@ export default function AdminUsuarios() {
                 <select className="form-select" id="userRol" value={rol} onChange={(e) => setRol(e.target.value)}>
                   <option value="">Todos</option>
                   <option value="cliente">Clientes</option>
-                  <option value="vendedor">Vendedores</option>
                   <option value="admin">Administradores</option>
                 </select>
               </label>
@@ -185,12 +166,9 @@ export default function AdminUsuarios() {
                 <caption className="visually-hidden">Usuarios registrados</caption>
                 <thead className="table-light">
                   <tr>
-                    <th scope="col">RUN</th>
                     <th scope="col">Nombre</th>
                     <th scope="col">Correo</th>
-                    <th scope="col">Ubicación</th>
                     <th scope="col">Tipo</th>
-                    <th scope="col">Estado</th>
                     <th scope="col" style={{ textAlign: 'right' }}>
                       Acciones
                     </th>
@@ -199,7 +177,7 @@ export default function AdminUsuarios() {
                 <tbody>
                   {visibles.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="empty-state">
+                      <td colSpan={4} className="empty-state">
                         Ningún usuario coincide con el filtro.
                       </td>
                     </tr>
@@ -208,28 +186,19 @@ export default function AdminUsuarios() {
                     const esYo = sesion?.email === u.email
                     return (
                       <tr key={u.id}>
-                        <td>{u.run}</td>
                         <td>
                           {u.nombre} {u.apellidos}
                         </td>
                         <td>{u.email}</td>
-                        <td>{[u.comuna, u.region].filter(Boolean).join(', ') || 'Sin registrar'}</td>
                         <td>
                           <span
                             className={`badge ${
                               u.rol === 'admin'
                                 ? 'text-bg-warning'
-                                : u.rol === 'vendedor'
-                                  ? 'text-bg-info'
-                                  : 'text-bg-secondary'
+                                : 'text-bg-secondary'
                             }`}
                           >
                             {etiquetaRol(u.rol)}
-                          </span>
-                        </td>
-                        <td>
-                          <span className={`badge ${u.activo ? 'text-bg-success' : 'text-bg-secondary'}`}>
-                            {u.activo ? 'Activo' : 'Inactivo'}
                           </span>
                         </td>
                         <td className="actions">
@@ -237,18 +206,8 @@ export default function AdminUsuarios() {
                             type="button"
                             className="btn btn-secondary btn-sm"
                             onClick={() => setEdicion({ usuario: u, clave: Date.now() })}
-                            disabled={!regionesQ.datos}
                           >
                             Editar
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            disabled={esYo}
-                            title={esYo ? 'No puedes desactivar tu propia cuenta' : ''}
-                            onClick={() => alternar(u)}
-                          >
-                            {u.activo ? 'Desactivar' : 'Activar'}
                           </button>
                           <button
                             type="button"

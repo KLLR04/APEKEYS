@@ -4,9 +4,14 @@ import { AuthContext } from './AuthContext'
 import type { ResultadoAuth } from './AuthContext'
 import type { Sesion } from '../types'
 import { ErrorApi } from '../services/api'
-import { pedirLogin, pedirPerfil, pedirRegistro } from '../services/auth'
+import { pedirLogin, pedirPerfil, pedirRegistro, pedirRenovacion } from '../services/auth'
 import type { DatosRegistro } from '../services/auth'
-import { guardarToken, leerToken } from '../services/token'
+import { SESION_VENCIDA } from '../services/backend'
+import { guardarToken, leerToken, segundosRestantes } from '../services/token'
+
+// Cada cuánto se revisa el token y cuánto debe quedarle para renovarlo (el backend lo emite por 1 hora).
+const REVISAR_CADA_MS = 60_000
+const RENOVAR_BAJO_SEGUNDOS = 600
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Sesion | null>(null)
@@ -34,6 +39,34 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       activo = false
     }
   }, [])
+
+  // Si una petición con token responde 401, se cierra la sesión.
+  useEffect(() => {
+    function vencer() {
+      guardarToken(null)
+      setUsuario(null)
+    }
+    window.addEventListener(SESION_VENCIDA, vencer)
+    return () => window.removeEventListener(SESION_VENCIDA, vencer)
+  }, [])
+
+  // Renovación del token: mientras hay sesión, cada minuto se mira cuánto le queda al token.
+  // Si le quedan menos de 10 minutos se pide uno nuevo al backend y se reemplaza el guardado.
+  // Si el backend lo rechaza (401), pedirBackend avisa SESION_VENCIDA y la sesión se cierra.
+  const hayUsuario = usuario !== null
+  useEffect(() => {
+    if (!hayUsuario) return
+    const id = window.setInterval(() => {
+      const token = leerToken()
+      if (token === null || segundosRestantes(token) > RENOVAR_BAJO_SEGUNDOS) return
+      pedirRenovacion(token)
+        .then((r) => guardarToken(r.token))
+        .catch(() => {
+          /* sin conexión: se vuelve a intentar en la próxima revisión */
+        })
+    }, REVISAR_CADA_MS)
+    return () => window.clearInterval(id)
+  }, [hayUsuario])
 
   const valor = useMemo(() => {
     async function iniciarSesion(email: string, password: string): Promise<ResultadoAuth> {

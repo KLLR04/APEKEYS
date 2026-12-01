@@ -35,6 +35,12 @@ export async function pedirLogin(email: string, password: string) {
   return { token: r.token, sesion: aSesion(r) }
 }
 
+// Cambia un token todavía vigente por uno nuevo (POST /api/auth/renovar en ms-usuario).
+export async function pedirRenovacion(token: string) {
+  const r = await pedirBackend<UsuarioBackend & { token: string }>('/auth/renovar', { metodo: 'POST', token })
+  return { token: r.token, sesion: aSesion(r) }
+}
+
 export const pedirRegistro = (datos: DatosRegistro) =>
   pedirBackend<UsuarioBackend>('/usuarios/registro', { metodo: 'POST', datos })
 

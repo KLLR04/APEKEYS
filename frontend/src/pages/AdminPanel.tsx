@@ -33,7 +33,6 @@ export default function AdminPanel() {
   const productosQ = useCarga(listarProductos)
   const ordenesQ = useCarga(listarOrdenes)
   const categoriasQ = useCarga(listarCategorias)
-  // El vendedor solo consulta: no necesita descargar los usuarios.
   const cargarUsuarios = useCallback(() => (esAdmin ? listarUsuarios() : Promise.resolve([])), [esAdmin])
   const usuariosQ = useCarga(cargarUsuarios)
 
@@ -358,7 +357,7 @@ export default function AdminPanel() {
             <div className="section-head">
               <div>
                 <h2>Últimas compras</h2>
-                <p>Cada compra descuenta automáticamente el stock del inventario.</p>
+                <p>Compras registradas en la tienda.</p>
               </div>
             </div>
             <div className="card table-responsive">

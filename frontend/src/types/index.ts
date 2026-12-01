@@ -1,7 +1,7 @@
-// Tipos que describen la forma de los datos de db.json.
+// Tipos que describen los datos que usan las pantallas.
 // TypeScript solo los usa al escribir/compilar: en el navegador desaparecen.
 
-export type Rol = 'admin' | 'cliente' | 'vendedor'
+export type Rol = 'admin' | 'cliente'
 
 export interface Producto {
   id: number
@@ -26,10 +26,12 @@ export interface Producto {
 export interface Categoria {
   id: number
   nombre: string
+  descripcion: string
 }
 
 export interface Usuario {
-  id: number
+  // En el backend el email es la clave primaria, así que también es el id.
+  id: string
   run: string
   nombre: string
   apellidos: string

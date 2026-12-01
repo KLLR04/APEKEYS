@@ -1,21 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import Campo from '../Campo'
 import { claseControl } from '../../utils/formulario'
 import { useFormulario } from '../../hooks/useFormulario'
-import { useToast } from '../../hooks/useToast'
 import type { Producto } from '../../types'
 import {
   validarPrecio,
   validarStock,
-  validarTextoOpcional,
   validarTextoRequerido,
   validarUrlImagen,
 } from '../../utils/validaciones'
 
-const MAX_IMAGEN_BYTES = 400 * 1024 // 400 KB: la imagen viaja dentro de db.json
-
-const PLATAFORMAS = ['PC', 'Steam', 'PlayStation', 'Xbox']
+const PLATAFORMAS = ['PC', 'Steam', 'PlayStation', 'Xbox', 'Nintendo eShop']
 
 interface Props {
   producto: Producto | null // null = producto nuevo
@@ -26,13 +22,7 @@ interface Props {
 }
 
 export default function FormularioProducto({ producto, productos, categorias, onGuardar, onCancelar }: Props) {
-  const { mostrar } = useToast()
   const panel = useRef<HTMLElement>(null)
-  const esArchivo = !!producto?.imagen.startsWith('data:image/')
-
-  const [imagenArchivo, setImagenArchivo] = useState(esArchivo ? (producto?.imagen ?? '') : '')
-  const [errorArchivo, setErrorArchivo] = useState('')
-  const [leyendo, setLeyendo] = useState(false)
   const [mensaje, setMensaje] = useState('')
 
   const id = producto?.id ?? null
@@ -51,12 +41,11 @@ export default function FormularioProducto({ producto, productos, categorias, on
       stockCritico: producto ? String(producto.stockCritico) : '',
       descripcion: producto?.descripcion ?? '',
       activo: producto?.activo ?? true,
-      origenImagen: esArchivo ? 'archivo' : 'url',
-      imagenUrl: producto && !esArchivo ? producto.imagen : '',
+      imagenUrl: producto?.imagen ?? '',
     },
     {
       codigo: (v) => {
-        const base = validarTextoRequerido(v, 'El código', undefined, 3)
+        const base = validarTextoRequerido(v, 'El código', 20, 3)
         if (base) return base
         if (!/^[A-Za-z0-9-]+$/.test(v.trim())) return 'El código solo admite letras, números y guiones.'
         return otros.some((p) => p.codigo.toLowerCase() === v.trim().toLowerCase())
@@ -64,7 +53,7 @@ export default function FormularioProducto({ producto, productos, categorias, on
           : null
       },
       nombre: (v) => {
-        const base = validarTextoRequerido(v, 'El nombre', 100, 3)
+        const base = validarTextoRequerido(v, 'El nombre', 50, 3)
         if (base) return base
         return otros.some((p) => p.nombre.toLowerCase() === v.trim().toLowerCase())
           ? 'Ya existe otro producto con ese nombre.'
@@ -75,8 +64,8 @@ export default function FormularioProducto({ producto, productos, categorias, on
       precio: validarPrecio,
       stock: (v) => validarStock(v, 'El stock'),
       stockCritico: (v) => (v.trim() ? validarStock(v, 'El stock crítico') : null),
-      descripcion: (v) => validarTextoOpcional(v, 'La descripción', 500),
-      imagenUrl: (v, todos) => (todos.origenImagen === 'url' ? validarUrlImagen(v) : null),
+      descripcion: (v) => validarTextoRequerido(v, 'La descripción', 100),
+      imagenUrl: validarUrlImagen,
     },
   )
 
@@ -86,47 +75,9 @@ export default function FormularioProducto({ producto, productos, categorias, on
     document.getElementById('prodCodigo')?.focus()
   }, [])
 
-  // Subida de imagen: se lee el archivo con FileReader y se guarda como "data URL"
-  // (texto base64). No hay servidor de archivos, por eso el límite de 400 KB.
-  function elegirArchivo(e: ChangeEvent<HTMLInputElement>) {
-    const input = e.target
-    const archivo = input.files?.[0]
-    setErrorArchivo('')
-    if (!archivo) return
-
-    if (!/^image\/(png|jpeg|jpg|webp|gif)$/i.test(archivo.type)) {
-      setErrorArchivo('El archivo debe ser una imagen PNG, JPG, WEBP o GIF.')
-      input.value = ''
-      return
-    }
-    if (archivo.size > MAX_IMAGEN_BYTES) {
-      setErrorArchivo(
-        `La imagen pesa ${Math.round(archivo.size / 1024)} KB. El máximo es 400 KB; comprímela o usa una URL.`,
-      )
-      input.value = ''
-      return
-    }
-
-    setLeyendo(true)
-    const lector = new FileReader()
-    lector.onload = () => {
-      setLeyendo(false)
-      setImagenArchivo(String(lector.result))
-    }
-    lector.onerror = () => {
-      setLeyendo(false)
-      setErrorArchivo('No pudimos leer el archivo. Intenta con otro.')
-    }
-    lector.readAsDataURL(archivo)
-  }
-
   async function enviar(e: FormEvent) {
     e.preventDefault()
     setMensaje('')
-    if (leyendo) {
-      mostrar('Espera a que termine de cargar la imagen.', true)
-      return
-    }
     if (!validar()) {
       setMensaje('Revisa los campos marcados en rojo.')
       return
@@ -140,13 +91,13 @@ export default function FormularioProducto({ producto, productos, categorias, on
       stock: Number(valores.stock),
       stockCritico: Number(valores.stockCritico),
       descripcion: valores.descripcion.trim(),
-      imagen: valores.origenImagen === 'url' ? valores.imagenUrl.trim() : imagenArchivo,
+      imagen: valores.imagenUrl.trim(),
       activo: valores.activo,
     })
   }
 
   const urlValida = valores.imagenUrl.trim() !== '' && !validarUrlImagen(valores.imagenUrl)
-  const vista = valores.origenImagen === 'url' ? (urlValida ? valores.imagenUrl.trim() : '') : imagenArchivo
+  const vista = urlValida ? valores.imagenUrl.trim() : ''
 
   return (
     <section className="card form-card" ref={panel} aria-labelledby="productFormTitle">
@@ -170,7 +121,7 @@ export default function FormularioProducto({ producto, productos, categorias, on
               id="prodCodigo"
               type="text"
               name="codigo"
-              maxLength={30}
+              maxLength={20}
               value={valores.codigo}
               onChange={cambiar}
               onBlur={salir}
@@ -183,7 +134,7 @@ export default function FormularioProducto({ producto, productos, categorias, on
               id="prodNombre"
               type="text"
               name="nombre"
-              maxLength={100}
+              maxLength={50}
               value={valores.nombre}
               onChange={cambiar}
               onBlur={salir}
@@ -228,8 +179,8 @@ export default function FormularioProducto({ producto, productos, categorias, on
               id="prodPrecio"
               type="number"
               name="precio"
-              min="0.01"
-              step="0.01"
+              min="1"
+              step="1"
               placeholder="Ej: 19990"
               value={valores.precio}
               onChange={cambiar}
@@ -281,14 +232,14 @@ export default function FormularioProducto({ producto, productos, categorias, on
             etiqueta="Descripción"
             htmlFor="prodDescripcion"
             className="span-2"
-            ayuda="Opcional. Máximo 500 caracteres."
+            ayuda="Obligatoria. Máximo 100 caracteres."
             error={errores.descripcion}
           >
             <textarea
               className={claseControl(errores.descripcion)}
               id="prodDescripcion"
               name="descripcion"
-              maxLength={500}
+              maxLength={100}
               value={valores.descripcion}
               onChange={cambiar}
               onBlur={salir}
@@ -298,73 +249,28 @@ export default function FormularioProducto({ producto, productos, categorias, on
           <fieldset className="field span-2 image-field">
             <legend>Imagen del producto</legend>
 
-            <div className="radio-row">
-              <label>
-                <input
-                  type="radio"
-                  name="origenImagen"
-                  value="url"
-                  checked={valores.origenImagen === 'url'}
-                  onChange={cambiar}
-                />{' '}
-                Usar una URL de internet
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="origenImagen"
-                  value="archivo"
-                  checked={valores.origenImagen === 'archivo'}
-                  onChange={cambiar}
-                />{' '}
-                Subir un archivo de mi equipo
-              </label>
-            </div>
-
             <div className="image-layout">
               <div className="image-inputs">
-                {valores.origenImagen === 'url' ? (
-                  <div>
-                    <Campo etiqueta="Dirección de la imagen" htmlFor="prodImagenUrl" error={errores.imagenUrl}>
-                      <input
-                        className={claseControl(errores.imagenUrl)}
-                        id="prodImagenUrl"
-                        type="url"
-                        name="imagenUrl"
-                        maxLength={500}
-                        placeholder="https://..."
-                        value={valores.imagenUrl}
-                        onChange={cambiar}
-                        onBlur={salir}
-                      />
-                    </Campo>
-                  </div>
-                ) : (
-                  <div>
-                    <Campo
-                      etiqueta="Archivo de imagen"
-                      htmlFor="prodImagenArchivo"
-                      ayuda="PNG, JPG, WEBP o GIF. Máximo 400 KB."
-                      error={errorArchivo}
-                    >
-                      <input
-                        className="form-control"
-                        id="prodImagenArchivo"
-                        type="file"
-                        name="imagenArchivo"
-                        accept="image/png,image/jpeg,image/webp,image/gif"
-                        onChange={elegirArchivo}
-                      />
-                    </Campo>
-                  </div>
-                )}
+                <Campo etiqueta="Dirección de la imagen (URL)" htmlFor="prodImagenUrl" error={errores.imagenUrl}>
+                  <input
+                    className={claseControl(errores.imagenUrl)}
+                    id="prodImagenUrl"
+                    type="url"
+                    name="imagenUrl"
+                    maxLength={500}
+                    placeholder="https://..."
+                    value={valores.imagenUrl}
+                    onChange={cambiar}
+                    onBlur={salir}
+                  />
+                </Campo>
               </div>
 
               <div className="image-preview card">
                 {vista ? (
                   <img src={vista} alt="Vista previa de la imagen del producto" />
                 ) : (
-                  <span className="muted">Sin imagen seleccionada</span>
+                  <span className="muted">Sin imagen</span>
                 )}
               </div>
             </div>

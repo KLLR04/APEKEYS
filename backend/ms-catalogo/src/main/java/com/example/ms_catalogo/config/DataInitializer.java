@@ -33,6 +33,8 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
 
         if (productoRepository.count() > 0 || categoriaRepository.count() > 0) {
+            // la base ya tenia datos: solo se asegura que exista GTA VI (el banner del inicio lo busca)
+            agregarGtaVi();
             return;
         }
 
@@ -53,6 +55,36 @@ public class DataInitializer implements CommandLineRunner {
                 "Aventura de acción en un reino subterráneo.", STEAM + "367520/header.jpg");
         producto("GAM-005", "Resident Evil 4 Remake", categorias.get("Terror"), 39990, null, 8,
                 "Juego de acción y supervivencia contra criaturas infectadas.", STEAM + "2050650/header.jpg");
+
+        agregarGtaVi();
+    }
+
+    // crea GTA VI (codigo GAM-007) si todavia no existe; sirve tanto con la base vacia como con una ya usada
+    private void agregarGtaVi() {
+
+        if (productoRepository.existsByCodigoIgnoreCase("GAM-007")) {
+            return;
+        }
+
+        Categoria accion = categoriaRepository.findAll().stream()
+                .filter(c -> "Acción".equalsIgnoreCase(c.getNombre()))
+                .findFirst()
+                .orElseGet(() -> categoria("Acción", "Combate y reflejos"));
+
+        Producto gta = new Producto();
+        gta.setCodigo("GAM-007");
+        gta.setNombre("Grand Theft Auto VI");
+        gta.setCategoria(accion);
+        gta.setPlataforma("PlayStation");
+        gta.setPrecio(BigDecimal.valueOf(74990));
+        gta.setPrecioOferta(null);
+        gta.setStock(35);
+        gta.setStockCritico(5);
+        gta.setDescripcion("Nueva entrega de Rockstar Games: mundo abierto en Vice City para PlayStation 5 y Xbox Series X/S.");
+        gta.setImagen("https://i.ytimg.com/vi/mTK88IF6SUM/maxresdefault.jpg");
+        gta.setDisponibilidad("S");
+
+        productoRepository.save(gta);
     }
 
     private Categoria categoria(String nombre, String descripcion) {
