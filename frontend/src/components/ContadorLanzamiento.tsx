@@ -38,10 +38,12 @@ export default function ContadorLanzamiento({
         <span className="contador-etiqueta">{terminado ? 'Ya disponible' : 'Próximo lanzamiento'}</span>
         <h2 className="contador-titulo">{nombre}</h2>
         {descripcion && <p className="contador-descripcion">{descripcion}</p>}
-        <p className="contador-fecha">Sale el {fechaLarga.format(new Date(fechaLanzamiento))}</p>
+        <p className="contador-fecha">
+          {terminado ? 'Disponible desde el' : 'Sale el'} {fechaLarga.format(new Date(fechaLanzamiento))}
+        </p>
 
         {terminado ? (
-          <p className="contador-listo">¡Ya salió! Búscalo en el catálogo.</p>
+          <p className="contador-listo">¡Ya salió! Consigue tu clave.</p>
         ) : (
           // role="timer": los lectores de pantalla entienden que es un reloj que cambia.
           <div className="contador-unidades" role="timer" aria-live="off">

@@ -98,12 +98,6 @@ export default function Login() {
             >
               Crear cuenta
             </Link>
-            <hr />
-            <p className="small text-secondary mb-0">
-              Administrador: <code>admin@duoc.cl / Admin123</code>
-              <br />
-              Cliente: <code>cliente@gmail.com / Cliente123</code>
-            </p>
           </div>
         </div>
         <div className="col-md-6 d-none d-md-block">

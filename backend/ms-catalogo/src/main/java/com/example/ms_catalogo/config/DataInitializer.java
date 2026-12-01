@@ -28,9 +28,14 @@ public class DataInitializer implements CommandLineRunner {
         this.productoRepository = productoRepository;
     }
 
-    // cargar el catalogo de ejemplo del frontend solo si la base esta vacia
     @Override
     public void run(String... args) {
+        cargarCatalogoInicial();
+        agregarGtaVi();
+    }
+
+    // cargar el catalogo de ejemplo del frontend solo si la base esta vacia
+    private void cargarCatalogoInicial() {
 
         if (productoRepository.count() > 0 || categoriaRepository.count() > 0) {
             return;
@@ -59,6 +64,25 @@ public class DataInitializer implements CommandLineRunner {
                 "/img/productos/zelda-ocarina.webp");
         zelda.setPlataforma("Nintendo eShop");
         productoRepository.save(zelda);
+    }
+
+    // se revisa en cada arranque para que tambien llegue a una base que ya tiene datos
+    private void agregarGtaVi() {
+
+        if (productoRepository.existsByCodigoIgnoreCase("GAM-007")) {
+            return;
+        }
+
+        Categoria accion = categoriaRepository.findAll().stream()
+                .filter(c -> c.getNombre().equalsIgnoreCase("Acción"))
+                .findFirst()
+                .orElseGet(() -> categoria("Acción", "Combate y reflejos"));
+
+        Producto gta = producto("GAM-007", "Grand Theft Auto VI", accion, 74990, null, 35,
+                "Aventura de mundo abierto en Vice City y el estado de Leonida.",
+                "https://i.ytimg.com/vi/mTK88IF6SUM/maxresdefault.jpg");
+        gta.setPlataforma("PlayStation 5");
+        productoRepository.save(gta);
     }
 
     private Categoria categoria(String nombre, String descripcion) {

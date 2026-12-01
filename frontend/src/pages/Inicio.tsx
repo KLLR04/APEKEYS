@@ -56,6 +56,10 @@ export default function Inicio() {
   useTitulo('APEKEYS')
   const { datos, cargando, error } = useCarga(listarProductos)
 
+  // GTA VI se busca por su código: el id lo pone la base de datos y puede cambiar.
+  const gta = datos?.find((p) => p.codigo === 'GAM-007' && p.activo)
+  const enlaceGta = gta ? `/ficha/${gta.id}` : '/catalogo'
+
   // Destacados: los primeros 8 productos activos por orden alfabético.
   const destacados = (datos ?? [])
     .filter((p) => p.activo)
@@ -66,7 +70,7 @@ export default function Inicio() {
     // El fondo de Vice City se pasa como variable CSS; el difuminado lo hace .inicio-fondo en index.css.
     <div className="inicio-fondo" style={{ '--fondo-inicio': `url(${fondoViceCity})` } as CSSProperties}>
       <div className="home-layout">
-        <Link className="side-banner" to="/proximamente/gta6">
+        <Link className="side-banner" to={enlaceGta}>
           <strong>
             Grand Theft
             <br />
@@ -78,7 +82,7 @@ export default function Inicio() {
             width="600"
             height="900"
           />
-          <span>Próximamente</span>
+          <span>Ya disponible</span>
         </Link>
 
         <div className="home-content">
@@ -90,7 +94,8 @@ export default function Inicio() {
                   fechaLanzamiento={DESTACADO.fechaLanzamiento}
                   imagen={DESTACADO.imagen}
                   descripcion={DESTACADO.descripcion}
-                  enlace={`/proximamente/${DESTACADO.clave}`}
+                  enlace={enlaceGta}
+                  textoEnlace="Comprar ahora"
                 />
               </div>
             )}
