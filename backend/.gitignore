@@ -2,3 +2,10 @@ target/
 *.log
 .idea/
 .vscode/
+
+# secretos (nunca subir a GitHub)
+.env
+.env.*
+!.env.example
+!.env.prod.example
+*.pem

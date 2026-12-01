@@ -1,0 +1,34 @@
+# Producción en AWS (EC2). Por ahora solo la base de datos.
+# Uso (dentro de backend/):
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d
+#
+# "name" separa este compose de cualquier otro que tengas en la misma carpeta.
+name: apekeys-prod
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Falta MYSQL_ROOT_PASSWORD en .env.prod}
+      # Usuario de la aplicación (los microservicios NO usan root). Su nombre está fijo
+      # porque mysql-init/01-bases.sql le da permisos sobre las 4 bases.
+      MYSQL_USER: apekeys
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env.prod}
+      TZ: America/Santiago
+    volumes:
+      # Los datos viven en este volumen: sobreviven a reinicios y a "down" (pero no a "down -v").
+      - mysql_data:/var/lib/mysql
+      # Script que crea db_usuarios, db_catalogo, db_pedidos y db_favoritos la primera vez.
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    # Sin "ports:" a propósito: el 3306 NO queda abierto hacia internet.
+    # Solo los contenedores de esta misma red (los microservicios) pueden conectarse.
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 768m
+
+volumes:
+  mysql_data:
