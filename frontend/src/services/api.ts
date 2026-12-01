@@ -1,9 +1,10 @@
 // Capa base de acceso a la API. Todos los servicios usan esta función.
 // En desarrollo VITE_API_URL queda vacía y "/api" lo reenvía Vite al API Gateway (ver vite.config.ts).
-// En AWS (frontend en S3, sin Vite) VITE_API_URL trae la dirección del gateway, ej. http://IP-EC2:8080
+// En AWS (frontend en S3, sin Vite) VITE_API_URL trae la dirección del gateway, ej. http://34.197.142.89
+// (se acepta con o sin "/api" al final: la plantilla anterior lo incluía)
 
 // "?." porque en las pruebas (Karma + webpack) import.meta.env no existe.
-export const API_URL = (import.meta.env?.VITE_API_URL ?? '').replace(/\/$/, '')
+export const API_URL = (import.meta.env?.VITE_API_URL ?? '').replace(/\/+$/, '').replace(/\/api$/, '')
 
 const BASE = `${API_URL}/api`
 const CLAVE_TOKEN = 'apekeys_token'

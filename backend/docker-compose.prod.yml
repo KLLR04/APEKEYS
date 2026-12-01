@@ -1,0 +1,109 @@
+# Producción en AWS (EC2): MySQL + Eureka + 4 microservicios + API Gateway.
+# Uso (dentro de backend/):
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# "name" separa este compose de cualquier otro que tengas en la misma carpeta.
+name: apekeys-prod
+
+# Variables comunes de los 4 microservicios (se reutilizan con <<: *ms-env)
+x-ms-env: &ms-env
+  DB_HOST: mysql
+  DB_PORT: 3306
+  DB_USER: apekeys
+  DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env.prod}
+  DB_PARAMS: useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Santiago
+  EUREKA_URL: http://eureka-server:8761/eureka/
+  EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+  JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env.prod}
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Falta INTERNAL_API_KEY en .env.prod}
+  SPRING_JPA_SHOW_SQL: "false"
+  TZ: America/Santiago
+
+x-ms: &ms
+  restart: unless-stopped
+  mem_limit: 512m
+  depends_on:
+    mysql:
+      condition: service_healthy
+    eureka-server:
+      condition: service_started
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Falta MYSQL_ROOT_PASSWORD en .env.prod}
+      # Usuario de la aplicación (los microservicios NO usan root). Su nombre está fijo
+      # porque mysql-init/01-bases.sql le da permisos sobre las 4 bases.
+      MYSQL_USER: apekeys
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env.prod}
+      TZ: America/Santiago
+    volumes:
+      # Los datos viven en este volumen: sobreviven a reinicios y a "down" (pero no a "down -v").
+      - mysql_data:/var/lib/mysql
+      # Script que crea db_usuarios, db_catalogo, db_pedidos y db_favoritos la primera vez.
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    # Sin "ports:" a propósito: el 3306 NO queda abierto hacia internet.
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 768m
+
+  eureka-server:
+    build: { context: ., args: { MODULE: eureka-server } }
+    image: apekeys-eureka-server
+    restart: unless-stopped
+    environment:
+      TZ: America/Santiago
+    mem_limit: 384m
+
+  ms-usuario:
+    <<: *ms
+    build: { context: ., args: { MODULE: ms-usuario } }
+    image: apekeys-ms-usuario
+    environment:
+      <<: *ms-env
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Falta ADMIN_PASSWORD en .env.prod}
+
+  ms-catalogo:
+    <<: *ms
+    build: { context: ., args: { MODULE: ms-catalogo } }
+    image: apekeys-ms-catalogo
+    environment:
+      <<: *ms-env
+
+  ms-pedidos:
+    <<: *ms
+    build: { context: ., args: { MODULE: ms-pedidos } }
+    image: apekeys-ms-pedidos
+    environment:
+      <<: *ms-env
+
+  ms-favoritos:
+    <<: *ms
+    build: { context: ., args: { MODULE: ms-favoritos } }
+    image: apekeys-ms-favoritos
+    environment:
+      <<: *ms-env
+
+  # Única puerta de entrada desde internet: el puerto 80 de la EC2 llega al gateway.
+  api-gateway:
+    build: { context: ., args: { MODULE: api-gateway } }
+    image: apekeys-api-gateway
+    restart: unless-stopped
+    depends_on:
+      - eureka-server
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      CORS_ORIGINS: ${CORS_ORIGINS:?Falta CORS_ORIGINS en .env.prod}
+      TZ: America/Santiago
+    ports:
+      - "80:8080"
+    mem_limit: 384m
+
+volumes:
+  mysql_data:

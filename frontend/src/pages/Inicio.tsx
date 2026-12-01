@@ -57,6 +57,7 @@ export default function Inicio() {
   useTitulo('APEKEYS')
   const { datos, cargando, error } = useCarga(listarProductos)
   const productoGta6 = datos?.find((p) => p.codigo === 'GAM-007')
+  const enlaceGta = productoGta6 ? `/ficha/${productoGta6.idProducto}` : '/catalogo'
 
   // Destacados: los primeros 8 productos activos por orden alfabético.
   const destacados = (datos ?? [])
@@ -69,9 +70,9 @@ export default function Inicio() {
     <div className="inicio-fondo" style={{ '--fondo-inicio': `url(${fondoViceCity})` } as CSSProperties}>
       <div className="home-layout">
         {/* Lleva a la ficha del producto GTA VI. Se busca por su código (no por el id) porque
-            el id lo asigna json-server y puede ser distinto en cada computador.
+            el id lo asigna la base de datos y puede ser distinto en cada computador.
             Si el producto aún no existe, lleva al catálogo. */}
-        <Link className="side-banner" to={productoGta6 ? `/ficha/${productoGta6.idProducto}` : '/catalogo'}>
+        <Link className="side-banner" to={enlaceGta}>
           <strong>
             Grand Theft
             <br />
@@ -95,7 +96,8 @@ export default function Inicio() {
                   fechaLanzamiento={DESTACADO.fechaLanzamiento}
                   imagen={DESTACADO.imagen}
                   descripcion={DESTACADO.descripcion}
-                  enlace={`/proximamente/${DESTACADO.clave}`}
+                  enlace={enlaceGta}
+                  textoEnlace="Comprar ahora"
                 />
               </div>
             )}

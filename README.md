@@ -41,4 +41,9 @@ Luego abrir <http://localhost:5173>.
 
 ## Despliegue en AWS
 
-La guía para publicar en AWS (EC2 + S3) con Docker está en [`DESPLIEGUE.md`](DESPLIEGUE.md).
+| Pieza | Dónde corre |
+| --- | --- |
+| Tienda (frontend) | S3: <http://apekeys-tienda-2026.s3-website-us-east-1.amazonaws.com> |
+| API Gateway + microservicios + MySQL | EC2 con Docker Compose: `http://34.197.142.89/api/...` |
+
+Cómo está armado y cómo actualizarlo: [`DESPLIEGUE.md`](DESPLIEGUE.md).

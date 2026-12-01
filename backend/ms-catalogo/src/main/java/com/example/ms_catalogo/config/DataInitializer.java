@@ -29,9 +29,14 @@ public class DataInitializer implements CommandLineRunner {
         this.productoRepository = productoRepository;
     }
 
-    // cargar el catalogo de ejemplo del frontend solo si la base esta vacia
     @Override
     public void run(String... args) {
+        cargarCatalogoInicial();
+        agregarGtaVi();
+    }
+
+    // cargar el catalogo de ejemplo del frontend solo si la base esta vacia
+    private void cargarCatalogoInicial() {
 
         if (productoRepository.count() > 0 || categoriaRepository.count() > 0) {
             return;
@@ -39,7 +44,7 @@ public class DataInitializer implements CommandLineRunner {
 
         // mismo catalogo que tenia el frontend en db.json (11 categorias y 7 productos)
         Map<String, Categoria> categorias = new HashMap<>();
-categorias.put("Acción", categoria("Acción", "Combate y reflejos"));
+        categorias.put("Acción", categoria("Acción", "Combate y reflejos"));
         categorias.put("Aventura", categoria("Aventura", "Historias y exploracion"));
         categorias.put("Battle Royale", categoria("Battle Royale", "Todos contra todos hasta que quede uno"));
         categorias.put("Carreras", categoria("Carreras", "Velocidad y conduccion"));
@@ -80,8 +85,22 @@ categorias.put("Acción", categoria("Acción", "Combate y reflejos"));
                 59990, null, 25, 5,
                 "El clásico de Nintendo 64 rehecho por completo para Nintendo Switch 2. Clave digital para Nintendo eShop.",
                 "/img/productos/zelda-ocarina.webp", null, List.of("/img/productos/zelda-gran-arbol-deku.webp"));
+    }
 
-        producto("GAM-007", "Grand Theft Auto VI", categorias.get("Acción"), "PlayStation",
+    // gta vi se revisa en cada arranque para que tambien llegue a una base que ya tenia datos
+    // (por ejemplo la de aws, creada antes de que el juego estuviera a la venta)
+    private void agregarGtaVi() {
+
+        if (productoRepository.existsByCodigoIgnoreCase("GAM-007")) {
+            return;
+        }
+
+        Categoria accion = categoriaRepository.findAll().stream()
+                .filter(c -> c.getNombre().equalsIgnoreCase("Acción"))
+                .findFirst()
+                .orElseGet(() -> categoria("Acción", "Combate y reflejos"));
+
+        producto("GAM-007", "Grand Theft Auto VI", accion, "PlayStation",
                 74990, null, 35, 5,
                 "• Vive la nueva era del mundo abierto con Grand Theft Auto VI, la esperada superproducción de Rockstar Games para PlayStation 5 y Xbox Series X/S. Sumérgete en las calles de una Vice City renovada y todo el estado de Leonida junto a Lucía Caminos y Jason Duval, una pareja criminal envuelta en una peligrosa conspiración. Alterna entre ambos protagonistas, desafía la ley en golpes inolvidables y explora un mundo vibrante, sátira pura de la cultura actual, lleno de acción, libertad y adrenalina.",
                 "https://i.ytimg.com/vi/mTK88IF6SUM/maxresdefault.jpg", null, List.of());

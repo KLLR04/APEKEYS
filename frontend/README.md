@@ -32,7 +32,7 @@ API Gateway (`http://127.0.0.1:8080`), así el navegador no choca con CORS (ver 
 ### Cuentas de demostración
 
 `ms-usuario` crea al arrancar un usuario de cada rol (administrador, vendedor y cliente).
-Los correos y contraseñas de prueba aparecen en la pantalla de **Iniciar sesión**.
+Los correos y contraseñas de prueba están en el **manual de usuario** (no se muestran en la tienda).
 
 | Rol | Qué puede hacer |
 | --- | --- |
