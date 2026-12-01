@@ -41,6 +41,7 @@ public class DataInitializer implements CommandLineRunner {
         categorias.put("Acción", categoria("Acción", "Combate y reflejos"));
         categorias.put("Plataformas", categoria("Plataformas", "Saltos, precision y exploracion"));
         categorias.put("Terror", categoria("Terror", "Supervivencia y suspenso"));
+        categorias.put("Aventura", categoria("Aventura", "Historias y exploracion"));
         categorias.put("Software", categoria("Software", "Programas y licencias"));
 
         producto("GAM-001", "Red Dead Redemption 2", categorias.get("Mundo Abierto"), 29990, 19990, 45,
@@ -53,6 +54,11 @@ public class DataInitializer implements CommandLineRunner {
                 "Aventura de acción en un reino subterráneo.", STEAM + "367520/header.jpg");
         producto("GAM-005", "Resident Evil 4 Remake", categorias.get("Terror"), 39990, null, 8,
                 "Juego de acción y supervivencia contra criaturas infectadas.", STEAM + "2050650/header.jpg");
+        Producto zelda = producto("GAM-006", "The Legend of Zelda: Ocarina of Time", categorias.get("Aventura"), 59990, null, 25,
+                "Clásico de Nintendo 64 rehecho para Nintendo Switch 2. Clave digital para Nintendo eShop.",
+                "/img/productos/zelda-ocarina.webp");
+        zelda.setPlataforma("Nintendo eShop");
+        productoRepository.save(zelda);
     }
 
     private Categoria categoria(String nombre, String descripcion) {
@@ -64,7 +70,7 @@ public class DataInitializer implements CommandLineRunner {
         return categoriaRepository.save(categoria);
     }
 
-    private void producto(String codigo, String nombre, Categoria categoria, int precio,
+    private Producto producto(String codigo, String nombre, Categoria categoria, int precio,
                           Integer precioOferta, int stock, String descripcion, String imagen) {
 
         Producto producto = new Producto();
@@ -80,6 +86,6 @@ public class DataInitializer implements CommandLineRunner {
         producto.setImagen(imagen);
         producto.setDisponibilidad("S");
 
-        productoRepository.save(producto);
+        return productoRepository.save(producto);
     }
 }

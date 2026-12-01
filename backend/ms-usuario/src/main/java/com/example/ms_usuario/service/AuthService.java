@@ -63,6 +63,13 @@ public class AuthService {
             );
         }
 
+        if (!usuario.isActivo()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Esta cuenta está desactivada. Contacta al administrador."
+            );
+        }
+
         String rol = usuario.getTipoUsuario()
                 .getDescripcion()
                 .trim()

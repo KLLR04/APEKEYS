@@ -102,6 +102,12 @@ public class UsuarioService {
         usuario.setNombre(datos.nombre().trim());
         usuario.setApellido(datos.apellido().trim());
         usuario.setTipoUsuario(tipoCliente);
+        usuario.setRun(limpiar(datos.run(), 12));
+        usuario.setFechaNacimiento(limpiar(datos.fechaNacimiento(), 10));
+        usuario.setRegion(limpiar(datos.region(), 100));
+        usuario.setComuna(limpiar(datos.comuna(), 100));
+        usuario.setDireccion(limpiar(datos.direccion(), 150));
+        usuario.setActivo(true);
 
         return usuarioRepository.save(usuario);
     }
@@ -141,9 +147,30 @@ public class UsuarioService {
             );
         }
 
+        // un administrador tampoco puede desactivar su propia cuenta
+        if (esMismoUsuario(usuario.getEmail(), emailSesion) && Boolean.FALSE.equals(datos.activo())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "No puedes desactivar tu propia cuenta"
+            );
+        }
+
         usuario.setNombre(datos.nombre().trim());
         usuario.setApellido(datos.apellido().trim());
         usuario.setTipoUsuario(tipoUsuario);
+
+        // los datos opcionales solo se cambian si vienen informados
+        if (datos.run() != null) usuario.setRun(limpiar(datos.run(), 12));
+        if (datos.fechaNacimiento() != null) usuario.setFechaNacimiento(limpiar(datos.fechaNacimiento(), 10));
+        if (datos.region() != null) usuario.setRegion(limpiar(datos.region(), 100));
+        if (datos.comuna() != null) usuario.setComuna(limpiar(datos.comuna(), 100));
+        if (datos.direccion() != null) usuario.setDireccion(limpiar(datos.direccion(), 150));
+        if (datos.activo() != null) usuario.setActivo(datos.activo());
+
+        if (datos.password() != null && !datos.password().isBlank()) {
+            validarPassword(datos.password());
+            usuario.setPassword(passwordEncoder.encode(datos.password()));
+        }
 
         return usuarioRepository.save(usuario);
     }
@@ -195,6 +222,15 @@ public class UsuarioService {
 
     private boolean esMismoUsuario(String email, String emailSesion) {
         return emailSesion != null && normalizarEmail(emailSesion).equals(normalizarEmail(email));
+    }
+
+    // recortar espacios, dejar null si viene vacio y cortar al largo maximo de la columna
+    private String limpiar(String valor, int largoMaximo) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String limpio = valor.trim();
+        return limpio.length() > largoMaximo ? limpio.substring(0, largoMaximo) : limpio;
     }
 
     private String normalizarEmail(String email) {

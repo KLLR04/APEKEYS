@@ -93,7 +93,13 @@ public class UsuarioController {
                 usuario.getNombre(),
                 usuario.getApellido(),
                 usuario.getTipoUsuario().getIdTipoUsuario(),
-                usuario.getTipoUsuario().getDescripcion()
+                usuario.getTipoUsuario().getDescripcion(),
+                usuario.getRun(),
+                usuario.getFechaNacimiento(),
+                usuario.getRegion(),
+                usuario.getComuna(),
+                usuario.getDireccion(),
+                usuario.isActivo()
         );
     }
 }

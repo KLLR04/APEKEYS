@@ -23,7 +23,75 @@ public class Usuario {
     @JoinColumn(name = "TIPO_USUARIO_id_tipo_usuario", nullable = false)
     private TipoUsuario tipoUsuario;
 
+    // datos extra del formulario de registro del frontend (opcionales)
+    @Column(name = "run", length = 12)
+    private String run;
+
+    @Column(name = "fecha_nacimiento", length = 10)
+    private String fechaNacimiento;
+
+    @Column(name = "region", length = 100)
+    private String region;
+
+    @Column(name = "comuna", length = 100)
+    private String comuna;
+
+    @Column(name = "direccion", length = 150)
+    private String direccion;
+
+    // una cuenta desactivada no puede iniciar sesion (null se considera activa)
+    @Column(name = "activo")
+    private Boolean activo = true;
+
     public Usuario() {
+    }
+
+    public String getRun() {
+        return run;
+    }
+
+    public void setRun(String run) {
+        this.run = run;
+    }
+
+    public String getFechaNacimiento() {
+        return fechaNacimiento;
+    }
+
+    public void setFechaNacimiento(String fechaNacimiento) {
+        this.fechaNacimiento = fechaNacimiento;
+    }
+
+    public String getRegion() {
+        return region;
+    }
+
+    public void setRegion(String region) {
+        this.region = region;
+    }
+
+    public String getComuna() {
+        return comuna;
+    }
+
+    public void setComuna(String comuna) {
+        this.comuna = comuna;
+    }
+
+    public String getDireccion() {
+        return direccion;
+    }
+
+    public void setDireccion(String direccion) {
+        this.direccion = direccion;
+    }
+
+    public boolean isActivo() {
+        return activo == null || activo;
+    }
+
+    public void setActivo(Boolean activo) {
+        this.activo = activo;
     }
 
     // gett

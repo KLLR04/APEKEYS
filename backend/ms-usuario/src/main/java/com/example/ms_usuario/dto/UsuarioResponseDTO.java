@@ -5,6 +5,12 @@ public record UsuarioResponseDTO(
         String nombre,
         String apellido,
         Integer idTipoUsuario,
-        String rol
+        String rol,
+        String run,
+        String fechaNacimiento,
+        String region,
+        String comuna,
+        String direccion,
+        boolean activo
 ) {
 }

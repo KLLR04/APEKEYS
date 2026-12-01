@@ -17,6 +17,7 @@ public class DataInitializer implements CommandLineRunner {
 
     public static final String ROL_ADMINISTRADOR = "ADMINISTRADOR";
     public static final String ROL_CLIENTE = "CLIENTE";
+    public static final String ROL_VENDEDOR = "VENDEDOR";
 
     private final TipoUsuarioRepository tipoUsuarioRepository;
     private final UsuarioRepository usuarioRepository;
@@ -51,6 +52,7 @@ public class DataInitializer implements CommandLineRunner {
         // crear los tipos de usuario base si no existen
         TipoUsuario administrador = buscarOCrearTipo(ROL_ADMINISTRADOR);
         buscarOCrearTipo(ROL_CLIENTE);
+        buscarOCrearTipo(ROL_VENDEDOR);
 
         // crear el usuario administrador inicial si no existe
         String email = adminEmail.trim().toLowerCase(Locale.ROOT);

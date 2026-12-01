@@ -241,11 +241,11 @@ public class ProductoService {
 
         if (producto.getImagen() != null
                 && !producto.getImagen().isBlank()
-                && !producto.getImagen().trim().matches("^https?://\\S+$")) {
+                && !producto.getImagen().trim().matches("^(https?://|/)\\S+$")) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "La imagen debe ser una URL que comience con http:// o https://"
+                    "La imagen debe ser una URL que comience con http:// o https:// (o una ruta local que empiece con /)"
             );
         }
 
