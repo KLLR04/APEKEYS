@@ -1,13 +1,13 @@
-// Tipos que describen la forma de los datos de db.json.
+// Tipos que describen la forma de los datos que entrega el backend (API Gateway).
 // TypeScript solo los usa al escribir/compilar: en el navegador desaparecen.
 
 export type Rol = 'admin' | 'cliente' | 'vendedor'
 
 export interface Producto {
-  id: number
+  idProducto: number
   codigo: string
   nombre: string
-  categoria: string
+  categoria: Categoria
   plataforma: string
   precio: number
   // Precio rebajado (opcional). Si existe y es menor que precio, el producto está en oferta.
@@ -16,7 +16,8 @@ export interface Producto {
   stockCritico: number
   descripcion: string
   imagen: string
-  activo: boolean
+  // "S" = se vende en la tienda, "N" = oculto (así lo guarda el backend)
+  disponibilidad: 'S' | 'N'
   // Id del juego en la tienda de Steam (para traer capturas de gameplay). null si no está en Steam.
   steamAppId?: number | null
   // Capturas propias guardadas en public/img (para juegos que no están en Steam, ej. Nintendo).
@@ -24,17 +25,19 @@ export interface Producto {
 }
 
 export interface Categoria {
-  id: number
+  idCategoria: number
   nombre: string
+  descripcion?: string
 }
 
+// En el backend el usuario se identifica por su correo (no tiene id numérico).
 export interface Usuario {
-  id: number
+  email: string
   run: string
   nombre: string
-  apellidos: string
-  email: string
-  password: string
+  apellido: string
+  // Solo se envía al crear o cambiar la contraseña: el backend nunca la devuelve.
+  password?: string
   rol: Rol
   fechaNacimiento?: string
   region: string
@@ -44,28 +47,27 @@ export interface Usuario {
 }
 
 // Lo que se guarda como "usuario conectado": nunca incluye la contraseña.
-export type Sesion = Pick<Usuario, 'id' | 'nombre' | 'apellidos' | 'email' | 'rol'>
+export type Sesion = Pick<Usuario, 'nombre' | 'apellido' | 'email' | 'rol'>
 
 export interface LineaOrden {
-  productId: number
-  codigo: string
-  nombre: string
-  precio: number
+  productoId: number
+  nombreProducto: string
+  precioUnitario: number
   cantidad: number
   subtotal: number
 }
 
 export interface Orden {
-  id: number
-  usuarioId: number
-  usuario: string
-  fecha: string
-  total: number
+  idPedido: number
+  usuarioEmail: string
+  fechaPedido: string
+  totalAPagar: number
+  // P = pendiente, E = enviado, R = recibido
   estado: string
-  detalle: LineaOrden[]
+  productos: LineaOrden[]
   // Datos que el cliente confirma en el checkout
-  comprador?: { nombre: string; email: string; direccion: string; comuna: string; region: string }
-  entrega?: string
+  comprador?: { nombre: string; email: string; direccion: string; comuna: string; region: string } | null
+  entrega?: string | null
 }
 
 export interface Mensaje {
@@ -94,6 +96,6 @@ export interface Region {
 // El carrito solo guarda qué producto y cuántas unidades.
 // El precio y el stock se leen siempre del producto actual.
 export interface ItemCarrito {
-  productId: number
+  productoId: number
   cantidad: number
 }

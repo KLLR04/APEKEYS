@@ -17,9 +17,9 @@ interface Props {
   usuario: Usuario | null // null = usuario nuevo
   usuarios: Usuario[]
   regiones: Region[]
-  sesionId: number
+  sesionEmail: string
   esUltimoAdmin: (u: Usuario) => boolean
-  onGuardar: (datos: Omit<Usuario, 'id'>) => Promise<boolean>
+  onGuardar: (datos: Usuario) => Promise<boolean>
   onCancelar: () => void
 }
 
@@ -27,7 +27,7 @@ export default function FormularioUsuario({
   usuario,
   usuarios,
   regiones,
-  sesionId,
+  sesionEmail,
   esUltimoAdmin,
   onGuardar,
   onCancelar,
@@ -35,14 +35,14 @@ export default function FormularioUsuario({
   const panel = useRef<HTMLElement>(null)
   const [mensaje, setMensaje] = useState('')
   const editando = usuario !== null
-  const otros = usuarios.filter((u) => u.id !== usuario?.id)
+  const otros = usuarios.filter((u) => u.email !== usuario?.email)
 
   const { valores, errores, cambiar, salir, ponerValor, validar, ponerError } = useFormulario(
     {
       run: usuario?.run ?? '',
       rol: usuario?.rol ?? 'cliente',
       nombre: usuario?.nombre ?? '',
-      apellidos: usuario?.apellidos ?? '',
+      apellido: usuario?.apellido ?? '',
       email: usuario?.email ?? '',
       password: '',
       fechaNacimiento: usuario?.fechaNacimiento ?? '',
@@ -60,7 +60,7 @@ export default function FormularioUsuario({
           : null
       },
       nombre: (v) => validarTextoRequerido(v, 'El nombre', 50, 2),
-      apellidos: (v) => validarTextoRequerido(v, 'Los apellidos', 100, 2),
+      apellido: (v) => validarTextoRequerido(v, 'El apellido', 100, 2),
       email: (v) => {
         const base = validarCorreo(v)
         if (base) return base
@@ -99,7 +99,7 @@ export default function FormularioUsuario({
     }
 
     // Protecciones para no quedarse sin administradores.
-    if (usuario && usuario.id === sesionId && (!valores.activo || valores.rol !== 'admin')) {
+    if (usuario && usuario.email === sesionEmail && (!valores.activo || valores.rol !== 'admin')) {
       ponerError('rol', 'Conserva tu propia cuenta activa como administrador.')
       return
     }
@@ -115,9 +115,10 @@ export default function FormularioUsuario({
     await onGuardar({
       run: normalizarRun(valores.run),
       nombre: valores.nombre.trim(),
-      apellidos: valores.apellidos.trim(),
+      apellido: valores.apellido.trim(),
       email: valores.email.trim().toLowerCase(),
-      password: valores.password || usuario?.password || '',
+      // Vacío al editar = conservar la contraseña actual (el backend solo la cambia si viene).
+      password: valores.password,
       rol: valores.rol as Rol,
       fechaNacimiento: valores.fechaNacimiento || '',
       region: valores.region,
@@ -185,14 +186,14 @@ export default function FormularioUsuario({
             />
           </Campo>
 
-          <Campo etiqueta="Apellidos" htmlFor="usrApellidos" error={errores.apellidos}>
+          <Campo etiqueta="Apellidos" htmlFor="usrApellidos" error={errores.apellido}>
             <input
-              className={claseControl(errores.apellidos)}
+              className={claseControl(errores.apellido)}
               id="usrApellidos"
               type="text"
-              name="apellidos"
+              name="apellido"
               maxLength={100}
-              value={valores.apellidos}
+              value={valores.apellido}
               onChange={cambiar}
               onBlur={salir}
             />
@@ -205,6 +206,9 @@ export default function FormularioUsuario({
               type="email"
               name="email"
               maxLength={100}
+              // El correo es la llave del usuario en el backend: no se puede cambiar al editar.
+              readOnly={editando}
+              title={editando ? 'El correo identifica la cuenta y no se puede cambiar' : undefined}
               value={valores.email}
               onChange={cambiar}
               onBlur={salir}

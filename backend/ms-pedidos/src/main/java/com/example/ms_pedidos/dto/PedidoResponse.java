@@ -10,6 +10,8 @@ public record PedidoResponse(
         String estado,
         BigDecimal totalAPagar,
         String usuarioEmail,
-        List<DetallePedidoResponse> productos
+        List<DetallePedidoResponse> productos,
+        CompradorResponse comprador,
+        String entrega
 ) {
 }

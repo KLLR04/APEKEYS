@@ -47,6 +47,9 @@ public class SecurityConfig {
                     // permitir la ruta de error
                     .requestMatchers("/error").permitAll()
 
+                    // permitir ver la documentacion de la api (swagger) sin token
+                    .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+
                     // permitir mover stock solo entre microservicios
                     .requestMatchers(
                             HttpMethod.POST,

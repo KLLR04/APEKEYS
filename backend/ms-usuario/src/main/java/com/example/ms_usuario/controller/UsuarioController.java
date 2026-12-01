@@ -2,6 +2,7 @@ package com.example.ms_usuario.controller;
 
 import com.example.ms_usuario.dto.PerfilActualizarDTO;
 import com.example.ms_usuario.dto.UsuarioActualizarDTO;
+import com.example.ms_usuario.dto.UsuarioAdminCrearDTO;
 import com.example.ms_usuario.dto.UsuarioRegistroDTO;
 import com.example.ms_usuario.dto.UsuarioResponseDTO;
 import com.example.ms_usuario.model.Usuario;
@@ -66,6 +67,13 @@ public class UsuarioController {
         return convertirDTO(usuario);
     }
 
+    // crear usuario con cualquier rol como administrador
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public UsuarioResponseDTO crear(@RequestBody UsuarioAdminCrearDTO datos) {
+        return convertirDTO(usuarioService.crearComoAdmin(datos));
+    }
+
     // actualizar usuario como administrador
     @PutMapping("/{email}")
     public UsuarioResponseDTO actualizar(
@@ -93,7 +101,13 @@ public class UsuarioController {
                 usuario.getNombre(),
                 usuario.getApellido(),
                 usuario.getTipoUsuario().getIdTipoUsuario(),
-                usuario.getTipoUsuario().getDescripcion()
+                usuario.getTipoUsuario().getDescripcion(),
+                usuario.getRun(),
+                usuario.getFechaNacimiento(),
+                usuario.getRegion(),
+                usuario.getComuna(),
+                usuario.getDireccion(),
+                usuario.getActivo()
         );
     }
 }

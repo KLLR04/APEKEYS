@@ -14,7 +14,6 @@ import {
   crearUsuario,
   eliminarUsuario,
   listarUsuarios,
-  modificarUsuario,
 } from '../services/usuarios'
 import { etiquetaRol } from '../utils/formato'
 import type { Usuario } from '../types'
@@ -45,10 +44,10 @@ export default function AdminUsuarios() {
     }
   }
 
-  async function guardar(datos: Omit<Usuario, 'id'>) {
+  async function guardar(datos: Usuario) {
     const editando = edicion?.usuario
     const ok = await ejecutar(
-      () => (editando ? actualizarUsuario({ ...datos, id: editando.id }) : crearUsuario(datos)),
+      () => (editando ? actualizarUsuario(editando.email, datos) : crearUsuario(datos)),
       editando ? 'Usuario actualizado' : 'Usuario creado',
     )
     if (ok) setEdicion(null)
@@ -66,7 +65,7 @@ export default function AdminUsuarios() {
       mostrar('Debe quedar al menos un administrador activo.', true)
       return
     }
-    ejecutar(() => modificarUsuario(u.id, { activo: !u.activo }), u.activo ? 'Usuario desactivado' : 'Usuario activado')
+    ejecutar(() => actualizarUsuario(u.email, { ...u, activo: !u.activo }), u.activo ? 'Usuario desactivado' : 'Usuario activado')
   }
 
   async function eliminar(u: Usuario) {
@@ -76,23 +75,23 @@ export default function AdminUsuarios() {
     }
     const ok = await confirmar({
       titulo: 'Eliminar usuario',
-      mensaje: `¿Eliminar la cuenta de ${u.nombre} ${u.apellidos}? Esta acción no se puede deshacer.`,
+      mensaje: `¿Eliminar la cuenta de ${u.nombre} ${u.apellido}? Esta acción no se puede deshacer.`,
       textoConfirmar: 'Eliminar',
       peligroso: true,
     })
     if (!ok) return
-    if (edicion?.usuario?.id === u.id) setEdicion(null)
-    ejecutar(() => eliminarUsuario(u.id), 'Usuario eliminado')
+    if (edicion?.usuario?.email === u.email) setEdicion(null)
+    ejecutar(() => eliminarUsuario(u.email), 'Usuario eliminado')
   }
 
   const termino = texto.trim().toLowerCase()
   const visibles = usuarios
     .filter((u) => {
       const coincideTexto =
-        !termino || [u.run, u.nombre, u.apellidos, u.email, u.comuna].join(' ').toLowerCase().includes(termino)
+        !termino || [u.run, u.nombre, u.apellido, u.email, u.comuna].join(' ').toLowerCase().includes(termino)
       return coincideTexto && (!rol || u.rol === rol)
     })
-    .sort((a, b) => a.apellidos.localeCompare(b.apellidos, 'es'))
+    .sort((a, b) => a.apellido.localeCompare(b.apellido, 'es'))
 
   const error = usuariosQ.error || regionesQ.error
 
@@ -139,7 +138,7 @@ export default function AdminUsuarios() {
               usuario={edicion.usuario}
               usuarios={usuarios}
               regiones={regionesQ.datos}
-              sesionId={sesion.id}
+              sesionEmail={sesion.email}
               esUltimoAdmin={esUltimoAdmin}
               onGuardar={guardar}
               onCancelar={() => setEdicion(null)}
@@ -205,12 +204,12 @@ export default function AdminUsuarios() {
                     </tr>
                   )}
                   {visibles.map((u) => {
-                    const esYo = sesion?.id === u.id
+                    const esYo = sesion?.email === u.email
                     return (
-                      <tr key={u.id}>
-                        <td>{u.run}</td>
+                      <tr key={u.email}>
+                        <td>{u.run || '—'}</td>
                         <td>
-                          {u.nombre} {u.apellidos}
+                          {u.nombre} {u.apellido}
                         </td>
                         <td>{u.email}</td>
                         <td>{[u.comuna, u.region].filter(Boolean).join(', ') || 'Sin registrar'}</td>

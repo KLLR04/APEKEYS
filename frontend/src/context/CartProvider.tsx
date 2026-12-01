@@ -1,72 +1,108 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { CartContext } from './CartContext'
 import type { ItemCarrito, Producto } from '../types'
 import { useAuth } from '../hooks/useAuth'
 import { useToast } from '../hooks/useToast'
+import { estaActivo } from '../utils/formato'
+import {
+  agregarAlCarrito,
+  cambiarCantidadCarrito,
+  obtenerCarrito,
+  quitarDelCarrito,
+  vaciarCarrito,
+} from '../services/carrito'
 
-function leer(clave: string): ItemCarrito[] {
-  try {
-    const crudo = localStorage.getItem(clave)
-    const datos: unknown = crudo ? JSON.parse(crudo) : []
-    return Array.isArray(datos) ? (datos as ItemCarrito[]) : []
-  } catch {
-    return []
-  }
-}
-
-// El carrito vive en localStorage (es del navegador, no del servidor) y es por usuario:
-// un cliente no ve lo que agregó otro.
+// El carrito vive en el servidor (ms-pedidos, /api/carritos) y es de cada usuario.
+// Aquí se guarda una copia para dibujar la página; cada cambio se manda al backend y
+// se reemplaza la copia por lo que el backend responde (así nunca quedan distintos).
 export default function CartProvider({ children }: { children: ReactNode }) {
   const { usuario } = useAuth()
   const { mostrar } = useToast()
-  const clave = `apekeys_carrito_${usuario ? usuario.id : 'invitado'}`
+  const email = usuario?.email ?? null
 
-  // El estado recuerda a qué carrito (clave) pertenecen los items. Si cambia el usuario,
-  // la clave ya no coincide y se vuelve a leer el carrito de ese usuario desde localStorage.
-  const [guardado, setGuardado] = useState(() => ({ clave, items: leer(clave) }))
-  const items = guardado.clave === clave ? guardado.items : leer(clave)
+  // Se recuerda de quién es la copia: si cambia el usuario, la copia anterior no se muestra.
+  const [guardado, setGuardado] = useState<{ email: string | null; items: ItemCarrito[] }>({ email: null, items: [] })
+  const items = useMemo(() => (email && guardado.email === email ? guardado.items : []), [email, guardado])
+
+  // Al iniciar sesión (o recargar con sesión), se trae el carrito guardado en el servidor.
+  useEffect(() => {
+    if (!email) return
+    let activo = true
+    obtenerCarrito()
+      .then((nuevos) => {
+        if (activo) setGuardado({ email, items: nuevos })
+      })
+      .catch(() => {
+        /* sin conexión: el carrito se ve vacío hasta el próximo intento */
+      })
+    return () => {
+      activo = false
+    }
+  }, [email])
 
   const valor = useMemo(() => {
-    function guardar(nuevos: ItemCarrito[]) {
+    // Ejecuta una llamada al backend y guarda el carrito que devuelve.
+    async function sincronizar(accion: () => Promise<ItemCarrito[]>, exito?: string) {
       try {
-        localStorage.setItem(clave, JSON.stringify(nuevos))
-      } catch {
-        /* almacenamiento lleno: el carrito no se guarda */
+        const nuevos = await accion()
+        setGuardado({ email, items: nuevos })
+        if (exito) mostrar(exito)
+      } catch (e) {
+        mostrar(e instanceof Error ? e.message : 'No se pudo actualizar el carrito.', true)
       }
-      setGuardado({ clave, items: nuevos })
     }
 
     function agregar(producto: Producto, cantidad: number) {
-      if (!producto.activo || producto.stock <= 0) {
+      if (!estaActivo(producto) || producto.stock <= 0) {
         mostrar('Producto sin stock disponible', true)
         return
       }
-      const unidades = Math.max(1, Math.min(Math.floor(Number(cantidad)) || 1, producto.stock))
-      const existe = items.some((i) => i.productId === producto.id)
-      guardar(
-        existe
-          ? items.map((i) =>
-              i.productId === producto.id
-                ? { ...i, cantidad: Math.min(i.cantidad + unidades, producto.stock) }
-                : i,
-            )
-          : [...items, { productId: producto.id, cantidad: unidades }],
-      )
-      mostrar(`${producto.nombre} agregado al carrito`)
+      const enCarrito = items.find((i) => i.productoId === producto.idProducto)?.cantidad ?? 0
+      const unidades = Math.max(1, Math.floor(Number(cantidad)) || 1)
+      const permitidas = Math.min(unidades, producto.stock - enCarrito)
+      if (permitidas <= 0) {
+        mostrar(`Ya tienes todo el stock de ${producto.nombre} en el carrito`, true)
+        return
+      }
+      sincronizar(() => agregarAlCarrito(producto.idProducto, permitidas), `${producto.nombre} agregado al carrito`)
+    }
+
+    // Deja el carrito igual a "nuevos": quita lo que sobra y corrige cantidades.
+    async function reemplazar(nuevos: ItemCarrito[]) {
+      await sincronizar(async () => {
+        let resultado = items
+        for (const actual of items) {
+          const nuevo = nuevos.find((n) => n.productoId === actual.productoId)
+          if (!nuevo) resultado = await quitarDelCarrito(actual.productoId)
+          else if (nuevo.cantidad !== actual.cantidad)
+            resultado = await cambiarCantidadCarrito(actual.productoId, nuevo.cantidad)
+        }
+        return resultado
+      })
     }
 
     return {
       items,
+      cargado: !email || guardado.email === email,
       totalUnidades: items.reduce((suma, i) => suma + i.cantidad, 0),
       agregar,
-      cambiarCantidad: (productId: number, cantidad: number) =>
-        guardar(items.map((i) => (i.productId === productId ? { ...i, cantidad } : i))),
-      quitar: (productId: number) => guardar(items.filter((i) => i.productId !== productId)),
-      reemplazar: guardar,
-      vaciar: () => guardar([]),
+      cambiarCantidad: (productoId: number, cantidad: number) => {
+        // Se muestra el cambio al tiro y luego se confirma con el backend.
+        setGuardado({ email, items: items.map((i) => (i.productoId === productoId ? { ...i, cantidad } : i)) })
+        sincronizar(() => cambiarCantidadCarrito(productoId, cantidad))
+      },
+      quitar: (productoId: number) => {
+        sincronizar(() => quitarDelCarrito(productoId))
+      },
+      reemplazar,
+      // Después de pagar el backend ya vació el carrito; esto actualiza la copia local.
+      vaciar: () => {
+        setGuardado({ email, items: [] })
+        if (email) vaciarCarrito().catch(() => {})
+      },
     }
-  }, [clave, items, mostrar])
+  }, [email, items, mostrar, guardado.email])
 
   return <CartContext.Provider value={valor}>{children}</CartContext.Provider>
 }

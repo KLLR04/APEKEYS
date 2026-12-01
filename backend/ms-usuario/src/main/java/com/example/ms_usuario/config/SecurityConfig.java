@@ -47,12 +47,19 @@ public class SecurityConfig {
                 // permitir la ruta de error
                 .requestMatchers("/error").permitAll()
 
+                // permitir ver la documentacion de la api (swagger) sin token
+                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+
                 // permitir registro y login sin token
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/usuarios/registro",
-                    "/api/auth/login"
+                    "/api/auth/login",
+                    "/api/mensajes"
                 ).permitAll()
+
+                // leer los mensajes de contacto solo como administrador
+                .requestMatchers("/api/mensajes", "/api/mensajes/**").hasRole("ADMINISTRADOR")
 
                 // permitir consultar tipos de usuario sin token
                 .requestMatchers(

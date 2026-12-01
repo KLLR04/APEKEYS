@@ -3,6 +3,8 @@ package com.example.ms_catalogo.model;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "PRODUCTO")
@@ -20,15 +22,16 @@ public class Producto {
     @Column(name = "nombre", length = 50, nullable = false)
     private String nombre;
 
-    @Column(name = "descripcion", length = 100, nullable = false)
+    @Column(name = "descripcion", length = 500, nullable = false)
     private String descripcion;
 
     // plataforma donde se activa la llave por ejemplo Steam
     @Column(name = "plataforma", length = 30, nullable = false)
     private String plataforma;
 
-    // url de la portada del juego
-    @Column(name = "imagen", length = 500)
+    // portada del juego: url externa, ruta del frontend (/img/...) o imagen subida (data:image/...)
+    // mediumtext porque una imagen subida desde el panel admin puede pesar hasta 400 kb
+    @Column(name = "imagen", columnDefinition = "MEDIUMTEXT")
     private String imagen;
 
     @Column(name = "precio", precision = 6, scale = 0, nullable = false)
@@ -51,6 +54,16 @@ public class Producto {
     @ManyToOne
     @JoinColumn(name = "CATEGORIA_id_categoria", nullable = false)
     private Categoria categoria;
+
+    // id del juego en la tienda de Steam, para traer capturas de gameplay (null si no esta en Steam)
+    @Column(name = "steam_app_id")
+    private Integer steamAppId;
+
+    // capturas propias (rutas de imagenes) para juegos que no estan en Steam
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "PRODUCTO_GALERIA", joinColumns = @JoinColumn(name = "id_producto"))
+    @Column(name = "url", length = 500)
+    private List<String> galeria = new ArrayList<>();
 
     public Producto() {
     }
@@ -164,5 +177,21 @@ public class Producto {
 
     public void setCategoria(Categoria categoria) {
         this.categoria = categoria;
+    }
+
+    public Integer getSteamAppId() {
+        return steamAppId;
+    }
+
+    public void setSteamAppId(Integer steamAppId) {
+        this.steamAppId = steamAppId;
+    }
+
+    public List<String> getGaleria() {
+        return galeria;
+    }
+
+    public void setGaleria(List<String> galeria) {
+        this.galeria = galeria == null ? new ArrayList<>() : new ArrayList<>(galeria);
     }
 }

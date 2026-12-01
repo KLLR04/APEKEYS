@@ -1,5 +1,7 @@
 package com.example.ms_pedidos.service;
 
+import com.example.ms_pedidos.dto.CompradorResponse;
+import com.example.ms_pedidos.dto.CrearPedidoRequest;
 import com.example.ms_pedidos.dto.DetallePedidoResponse;
 import com.example.ms_pedidos.dto.LineaStock;
 import com.example.ms_pedidos.dto.PedidoResponse;
@@ -63,6 +65,10 @@ public class PedidoService {
     // 1 validar y calcular  2 descontar todo el stock en ms catalogo (todo o nada)
     // 3 guardar el pedido; si el paso 3 falla se devuelve el stock del paso 2
     public PedidoResponse crearPedido(String email) {
+        return crearPedido(email, null);
+    }
+
+    public PedidoResponse crearPedido(String email, CrearPedidoRequest datosCompra) {
 
         validarEmail(email);
 
@@ -163,7 +169,7 @@ public class PedidoService {
         try {
             // guardar pedido y detalle y vaciar el carrito en una transaccion local
             Pedido guardado = transactionTemplate.execute(estado ->
-                    guardarPedido(email, totalPedido, productosPedido, productosCarrito));
+                    guardarPedido(email, totalPedido, productosPedido, productosCarrito, datosCompra));
 
             return new PedidoResponse(
                     guardado.getIdPedido(),
@@ -171,7 +177,9 @@ public class PedidoService {
                     guardado.getEstado(),
                     guardado.getTotalAPagar(),
                     guardado.getUsuarioEmail(),
-                    productosPedido
+                    productosPedido,
+                    comprador(guardado),
+                    guardado.getEntrega()
             );
 
         } catch (RuntimeException e) {
@@ -191,13 +199,23 @@ public class PedidoService {
             String email,
             BigDecimal total,
             List<DetallePedidoResponse> productosPedido,
-            List<DetalleCarrito> productosCarrito) {
+            List<DetalleCarrito> productosCarrito,
+            CrearPedidoRequest datosCompra) {
 
         Pedido pedido = new Pedido();
         pedido.setUsuarioEmail(email);
         pedido.setFechaPedido(LocalDate.now());
         pedido.setEstado(ESTADO_PENDIENTE);
         pedido.setTotalAPagar(total);
+
+        if (datosCompra != null) {
+            pedido.setCompradorNombre(recortar(datosCompra.compradorNombre(), 100));
+            pedido.setCompradorEmail(recortar(datosCompra.compradorEmail(), 100));
+            pedido.setDireccion(recortar(datosCompra.direccion(), 300));
+            pedido.setComuna(recortar(datosCompra.comuna(), 100));
+            pedido.setRegion(recortar(datosCompra.region(), 100));
+            pedido.setEntrega(recortar(datosCompra.entrega(), 50));
+        }
 
         pedido = pedidoRepository.save(pedido);
 
@@ -337,7 +355,31 @@ public class PedidoService {
                 pedido.getEstado(),
                 pedido.getTotalAPagar(),
                 pedido.getUsuarioEmail(),
-                productos
+                productos,
+                comprador(pedido),
+                pedido.getEntrega()
         );
+    }
+
+    // datos del comprador (null si el pedido se creo sin ellos)
+    private CompradorResponse comprador(Pedido pedido) {
+        if (pedido.getCompradorNombre() == null && pedido.getCompradorEmail() == null) {
+            return null;
+        }
+        return new CompradorResponse(
+                pedido.getCompradorNombre(),
+                pedido.getCompradorEmail(),
+                pedido.getDireccion(),
+                pedido.getComuna(),
+                pedido.getRegion()
+        );
+    }
+
+    private String recortar(String texto, int maximo) {
+        if (texto == null || texto.isBlank()) {
+            return null;
+        }
+        String limpio = texto.trim();
+        return limpio.length() > maximo ? limpio.substring(0, maximo) : limpio;
     }
 }

@@ -9,7 +9,7 @@ import { useToast } from '../hooks/useToast'
 import Precio from '../components/Precio'
 import PasosCompra from '../components/PasosCompra'
 import { listarProductos } from '../services/productos'
-import { formatearCLP, precioFinal } from '../utils/formato'
+import { formatearCLP, precioFinal, estaActivo } from '../utils/formato'
 import type { ItemCarrito, Producto } from '../types'
 
 export default function Carrito() {
@@ -25,8 +25,8 @@ export default function Carrito() {
     const ajustes: string[] = []
     if (!productos) return { limpio: items, ajustes }
     for (const item of items) {
-      const p = productos.find((x) => x.id === item.productId)
-      if (!p || !p.activo) {
+      const p = productos.find((x) => x.idProducto === item.productoId)
+      if (!p || !estaActivo(p)) {
         ajustes.push('Quitamos un producto que ya no está disponible.')
         continue
       }
@@ -43,7 +43,7 @@ export default function Carrito() {
         ajustes.push(`Ajustamos ${p.nombre} a ${p.stock} unidades por stock disponible.`)
         cantidad = p.stock
       }
-      limpio.push({ productId: p.id, cantidad })
+      limpio.push({ productoId: p.idProducto, cantidad })
     }
     return { limpio, ajustes }
   }, [items, productos])
@@ -59,7 +59,7 @@ export default function Carrito() {
   }, [ajustes])
 
   const filas = limpio.flatMap((item) => {
-    const producto = productos?.find((x) => x.id === item.productId)
+    const producto = productos?.find((x) => x.idProducto === item.productoId)
     return producto ? [{ item, producto }] : []
   })
   const total = filas.reduce((suma, { item, producto }) => suma + precioFinal(producto) * item.cantidad, 0)
@@ -88,12 +88,12 @@ export default function Carrito() {
           <section className="cart-list" aria-label="Productos en el carrito">
             {filas.map(({ item, producto }) => (
               <FilaCarrito
-                key={producto.id}
+                key={producto.idProducto}
                 producto={producto}
                 cantidad={item.cantidad}
-                onCantidad={(n) => cambiarCantidad(producto.id, n)}
+                onCantidad={(n) => cambiarCantidad(producto.idProducto, n)}
                 onQuitar={() => {
-                  quitar(producto.id)
+                  quitar(producto.idProducto)
                   mostrar(`${producto.nombre} se quitó del carrito`)
                 }}
               />
@@ -169,7 +169,7 @@ function FilaCarrito({ producto: p, cantidad, onCantidad, onQuitar }: PropsFila)
     <article className="card cart-item">
       <ImagenProducto src={p.imagen} alt={`Portada de ${p.nombre}`} />
       <div>
-        <Link to={`/ficha/${p.id}`}>
+        <Link to={`/ficha/${p.idProducto}`}>
           <strong>{p.nombre}</strong>
         </Link>
         <div className="muted">

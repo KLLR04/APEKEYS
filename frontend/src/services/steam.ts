@@ -1,6 +1,8 @@
 // API pública de la tienda de Steam: capturas de pantalla (gameplay) de un juego.
 // No necesita clave. El navegador llama a /steam-tienda/... y Vite lo reenvía a
-// https://store.steampowered.com/api/... (ver vite.config.ts).
+// https://store.steampowered.com/api/... (ver vite.config.ts). En AWS lo reenvía el API Gateway.
+
+import { API_URL } from './api'
 
 export interface Captura {
   miniatura: string // versión liviana (600x338) para la galería
@@ -30,7 +32,7 @@ export function quitarRepetidas(capturas: Captura[]): Captura[] {
 }
 
 export async function capturasDeSteam(appId: number, cantidad = 6): Promise<Captura[]> {
-  const respuesta = await fetch(`/steam-tienda/appdetails?appids=${appId}&filters=screenshots`)
+  const respuesta = await fetch(`${API_URL}/steam-tienda/appdetails?appids=${appId}&filters=screenshots`)
   if (!respuesta.ok) throw new Error(`Steam respondió ${respuesta.status}`)
   const cuerpo = (await respuesta.json()) as RespuestaSteam
   const juego = cuerpo[String(appId)]

@@ -5,7 +5,7 @@ import { Cargando, ErrorApiMensaje } from '../components/MensajeEstado'
 import { useCarga } from '../hooks/useCarga'
 import { useTitulo } from '../hooks/useTitulo'
 import { listarProductos } from '../services/productos'
-import { enOferta, precioFinal } from '../utils/formato'
+import { enOferta, precioFinal, estaActivo } from '../utils/formato'
 
 interface Props {
   // Si se indica, la página es un listado fijo de esa categoría (ej. "Software").
@@ -30,18 +30,18 @@ export default function Catalogo({ categoriaFija, soloOfertas = false }: Props) 
 
   // El catálogo público solo muestra productos activos.
   const base = useMemo(
-    () => (datos ?? []).filter((p) => p.activo && (!categoriaFija || p.categoria === categoriaFija) && (!soloOfertas || enOferta(p))),
+    () => (datos ?? []).filter((p) => estaActivo(p) && (!categoriaFija || p.categoria.nombre === categoriaFija) && (!soloOfertas || enOferta(p))),
     [datos, categoriaFija, soloOfertas],
   )
   const categorias = useMemo(
-    () => Array.from(new Set(base.map((p) => p.categoria))).sort((a, b) => a.localeCompare(b, 'es')),
+    () => Array.from(new Set(base.map((p) => p.categoria.nombre))).sort((a, b) => a.localeCompare(b, 'es')),
     [base],
   )
 
   const termino = buscar.trim().toLowerCase()
   const visibles = base
     .filter((p) => {
-      const coincideCategoria = !categoria || p.categoria === categoria
+      const coincideCategoria = !categoria || p.categoria.nombre === categoria
       const coincideTexto =
         !termino ||
         [p.nombre, p.codigo, p.categoria, p.plataforma].join(' ').toLowerCase().includes(termino)
@@ -140,7 +140,7 @@ export default function Catalogo({ categoriaFija, soloOfertas = false }: Props) 
               </div>
             ) : (
               visibles.map((p) => (
-                <div className="col" key={p.id}>
+                <div className="col" key={p.idProducto}>
                   <TarjetaProducto producto={p} />
                 </div>
               ))

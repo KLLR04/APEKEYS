@@ -16,8 +16,8 @@ import type { Producto, Sesion } from '../src/types'
 afterEach(cleanup)
 
 const producto: Producto = {
-  id: 1, codigo: 'G-001', nombre: 'Juego de prueba', categoria: 'Acción', plataforma: 'Steam',
-  precio: 39990, precioOferta: 19990, stock: 5, stockCritico: 2, descripcion: '', imagen: '', activo: true,
+  idProducto: 1, codigo: 'G-001', nombre: 'Juego de prueba', categoria: { idCategoria: 1, nombre: 'Acción' }, plataforma: 'Steam',
+  precio: 39990, precioOferta: 19990, stock: 5, stockCritico: 2, descripcion: '', imagen: '', disponibilidad: 'S',
 }
 
 // Envuelve la tarjeta con sesión y carrito "falsos" para controlar lo que ve.
@@ -40,7 +40,7 @@ function dibujarTarjeta(p: Producto, usuario: Sesion | null, agregar = jasmine.c
 }
 
 describe('<TarjetaProducto />', () => {
-  const cliente: Sesion = { id: 7, nombre: 'Ana', apellidos: 'Pérez', email: 'ana@duoc.cl', rol: 'cliente' }
+  const cliente: Sesion = { nombre: 'Ana', apellido: 'Pérez', email: 'ana@duoc.cl', rol: 'cliente' }
 
   it('muestra nombre, descuento y enlace a la ficha', () => {
     dibujarTarjeta(producto, cliente)
@@ -125,6 +125,6 @@ describe('servicios de la API (fetch simulado)', () => {
 
   it('traduce un error de conexión a un mensaje claro', async () => {
     spyOn(window, 'fetch').and.rejectWith(new TypeError('Failed to fetch'))
-    await expectAsync(listarProductos()).toBeRejectedWithError(/npm run api/)
+    await expectAsync(listarProductos()).toBeRejectedWithError(/No se pudo conectar con la API/)
   })
 })

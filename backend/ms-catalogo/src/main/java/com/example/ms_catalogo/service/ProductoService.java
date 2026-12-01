@@ -203,6 +203,8 @@ public class ProductoService {
                 origen.getDisponibilidad().trim().toUpperCase(Locale.ROOT)
         );
         destino.setCategoria(categoria);
+        destino.setSteamAppId(origen.getSteamAppId());
+        destino.setGaleria(origen.getGaleria());
     }
 
     private String normalizarCodigo(String codigo) {
@@ -210,6 +212,39 @@ public class ProductoService {
     }
 
     // validar campos del producto segun el mer
+    // la imagen puede ser una url http(s), una ruta de las imagenes del frontend (/img/...)
+    // o un archivo subido desde el panel admin como "data url" (data:image/png;base64,...)
+    static final int MAXIMO_IMAGEN_SUBIDA = 600_000; // ~400 kb en base64
+
+    void validarImagen(String imagen) {
+
+        if (imagen == null || imagen.isBlank()) {
+            return;
+        }
+
+        String valor = imagen.trim();
+
+        if (valor.startsWith("data:image/")) {
+            if (valor.length() > MAXIMO_IMAGEN_SUBIDA) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "La imagen subida no puede pesar mas de 400 KB"
+                );
+            }
+            return;
+        }
+
+        boolean esUrl = valor.matches("^https?://\\S+$");
+        boolean esRutaLocal = valor.matches("^/\\S+$");
+
+        if (valor.length() > 500 || (!esUrl && !esRutaLocal)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "La imagen debe ser una URL http(s), una ruta /img/... o un archivo de imagen"
+            );
+        }
+    }
+
     void validarProducto(Producto producto) {
 
         if (producto == null
@@ -229,25 +264,17 @@ public class ProductoService {
 
         if (producto.getCodigo().trim().length() > 20
                 || producto.getNombre().trim().length() > 50
-                || producto.getDescripcion().trim().length() > 100
+                || producto.getDescripcion().trim().length() > 500
                 || producto.getPlataforma().trim().length() > 30
-                || (producto.getImagen() != null && producto.getImagen().trim().length() > 500)) {
+                || producto.getPlataforma().trim().length() > 30) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Largos maximos: codigo 20, nombre 50, descripcion 100, plataforma 30 e imagen 500"
+                    "Largos maximos: codigo 20, nombre 50, descripcion 500 y plataforma 30"
             );
         }
 
-        if (producto.getImagen() != null
-                && !producto.getImagen().isBlank()
-                && !producto.getImagen().trim().matches("^https?://\\S+$")) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "La imagen debe ser una URL que comience con http:// o https://"
-            );
-        }
+        validarImagen(producto.getImagen());
 
         if (!precioValido(producto.getPrecio())) {
             throw new ResponseStatusException(

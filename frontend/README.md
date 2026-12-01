@@ -4,7 +4,8 @@ Tienda online de claves de videojuegos. Proyecto de **DSY1104 Full Stack 2** (Du
 Equipo: FR4004, Jonás y Bayron.
 
 Migración del sitio HTML/CSS/JS de la Entrega 1 a **React 19 + TypeScript + Vite**,
-con **Bootstrap 5.3** para el diseño responsivo y una API REST simulada con **json-server**.
+con **Bootstrap 5.3** para el diseño responsivo. Los datos vienen del **backend en Spring Boot**
+(microservicios detrás de un API Gateway, ver [`../backend/README.md`](../backend/README.md)).
 
 ## Requisitos
 
@@ -13,58 +14,63 @@ con **Bootstrap 5.3** para el diseño responsivo y una API REST simulada con **j
 
 ## Cómo ejecutarlo
 
+1. Levantar el backend (MySQL, Eureka, los 4 microservicios y el API Gateway en el puerto 8080).
+   Los pasos están en [`../backend/README.md`](../backend/README.md).
+2. En esta carpeta:
+
 ```bash
 npm install
-```
-
-La app necesita **dos terminales** abiertas al mismo tiempo:
-
-```bash
-npm run api
 ```
 
 ```bash
 npm run dev
 ```
 
-- `npm run api` levanta json-server en `http://127.0.0.1:3000` con los datos de `db.json`
-  (productos, usuarios, órdenes, regiones, noticias).
-- `npm run dev` levanta la app en `http://localhost:5173`. Vite reenvía `/api/...` a json-server.
+La app queda en `http://localhost:5173`. Vite reenvía todo lo que empieza con `/api/...` al
+API Gateway (`http://127.0.0.1:8080`), así el navegador no choca con CORS (ver `vite.config.ts`).
 
 ### Cuentas de demostración
 
-Los usuarios están en `db.json`: hay uno de cada rol (administrador, vendedor y cliente).
-Las credenciales de prueba aparecen en ese archivo.
+`ms-usuario` crea al arrancar un usuario de cada rol (administrador, vendedor y cliente).
+Los correos y contraseñas de prueba aparecen en la pantalla de **Iniciar sesión**.
 
-### Probar la API con Postman
+| Rol | Qué puede hacer |
+| --- | --- |
+| Cliente | Comprar (carrito y checkout), ver sus pedidos |
+| Vendedor | Ver el panel de administración en modo consulta (productos y pedidos) |
+| Administrador | CRUD de productos, categorías y usuarios; cambiar el estado de los pedidos |
 
-Con `npm run api` corriendo, json-server responde en `http://localhost:3000`. Cada cambio
-hecho desde Postman se guarda en `db.json` y se ve en la página al recargar (F5).
+### Cómo se conecta con el backend
 
-| Acción | Método | URL | Body (raw → JSON) |
-|---|---|---|---|
-| Listar productos | `GET` | `/productos` | — |
-| Ver un producto | `GET` | `/productos/1` | — |
-| Crear producto | `POST` | `/productos` | producto completo (sin `id`, lo asigna json-server) |
-| Poner en oferta | `PATCH` | `/productos/1` | `{ "precioOferta": 19990 }` |
-| Quitar la oferta | `PATCH` | `/productos/1` | `{ "precioOferta": null }` |
-| Cambiar el stock | `PATCH` | `/productos/1` | `{ "stock": 50 }` |
-| Eliminar producto | `DELETE` | `/productos/1` | — |
+| Archivo | Qué hace |
+| --- | --- |
+| `services/api.ts` | Función `pedir()` que usan todos los servicios: arma la URL (`VITE_API_URL` + `/api`), agrega el token `Authorization: Bearer ...` y traduce los errores del backend a mensajes en español |
+| `services/usuarios.ts` | Login (`POST /api/auth/login`), renovación del token (`POST /api/auth/renovar`), registro, perfil y CRUD de usuarios (admin) |
+| `services/productos.ts`, `categorias.ts` | CRUD del catálogo (`/api/productos`, `/api/categorias`) |
+| `services/carrito.ts` | Carrito guardado en el servidor (`/api/carritos`) |
+| `services/ordenes.ts` | Compra (`POST /api/pedidos`), mis pedidos, todos los pedidos (admin) y cambio de estado |
+| `services/mensajes.ts` | Formulario de contacto (`POST /api/mensajes`) |
+| `services/contenido.ts` | Noticias y regiones: datos fijos del frontend (`data/contenido.ts`), no tienen microservicio |
+| `context/AuthProvider.tsx` | Guarda el token en `sessionStorage`; al recargar la página pregunta `GET /api/usuarios/perfil` para recuperar la sesión y renueva el token cada 40 minutos (dura 60) |
+| `components/RutaProtegida.tsx` | Bloquea las rutas según sesión y rol (el backend además valida el token en cada petición) |
 
-- **PATCH** cambia solo los campos enviados. **PUT** reemplaza el producto entero: si se envía
-  solo un campo, el resto se pierde.
-- Una oferta es válida si `precioOferta` es mayor que 0 y menor que `precio`. La tienda calcula
-  el porcentaje de descuento y muestra el juego en **Ofertas**.
-- Ids de productos: 1 Red Dead Redemption 2, 2 Metal Gear Solid Delta, 3 Helldivers 2,
-  4 Hollow Knight, 5 Resident Evil 4 Remake, 6 Zelda: Ocarina of Time.
-- Otras colecciones: `/usuarios`, `/ordenes`, `/mensajes`, `/blogs`, `/regiones`.
+### Variable de entorno para producción
+
+En desarrollo no hace falta nada. Cuando el frontend se publica fuera de Vite (por ejemplo en un
+bucket S3) hay que decirle dónde está el gateway **antes de compilar**:
+
+```bash
+VITE_API_URL=http://<ip-o-dominio-del-gateway>:8080 npm run build
+```
+
+Ver `.env.production.example` y la guía [`../DESPLIEGUE.md`](../DESPLIEGUE.md).
 
 ### API externa: galería de gameplay (Steam)
 
 La ficha de cada juego muestra una **galería de capturas de gameplay** sacadas de la API pública
 de la tienda de Steam (`services/steam.ts`). No necesita clave: Vite reenvía `/steam-tienda/...`
 a `store.steampowered.com/api/...` para evitar el bloqueo CORS. Cada producto indica su
-`steamAppId` en `db.json`; las imágenes repetidas se descartan. Los juegos que no están en Steam
+`steamAppId` en el catálogo; las imágenes repetidas se descartan. Los juegos que no están en Steam
 (como Zelda) usan sus capturas propias del campo `galeria`. Sin internet, la galería muestra solo
 las capturas propias (o no aparece) y el resto de la tienda funciona igual.
 
@@ -78,7 +84,9 @@ El servicio `services/steamgriddb.ts` queda disponible para pedir arte de juegos
 3. Reinicia `npm run dev`.
 
 La clave la agrega el servidor de Vite (ver `vite.config.ts`), nunca llega al navegador, y `.env`
-no se sube a GitHub. Ambas APIs externas funcionan con `npm run dev` (usan el proxy de Vite).
+no se sube a GitHub. En desarrollo ambas APIs externas pasan por el proxy de Vite; publicado en
+AWS pasan por el API Gateway (rutas `/steam-tienda/**` y `/steamgriddb/**`), que agrega la clave
+desde la variable `STEAMGRIDDB_API_KEY`.
 
 ## Pruebas unitarias (Jasmine + Karma)
 
@@ -101,6 +109,7 @@ Las pruebas están en `tests/` y cubren:
 | `contador.spec.tsx` | Contador de lanzamientos: cálculo de días/horas/minutos/segundos y el componente `ContadorLanzamiento` con y sin fecha cumplida |
 | `steamgriddb.spec.tsx` | Servicio de la API externa SteamGridDB con `fetch` simulado: rutas que llama, juego no encontrado y clave rechazada |
 | `steam.spec.tsx` | Servicio de capturas de Steam con `fetch` simulado: ruta que llama, límite de cantidad, quitar repetidas y juego no encontrado |
+| `integracion.spec.tsx` | Integración con el backend (`fetch` simulado): cabecera `Authorization: Bearer`, mensajes de error del backend, 401 y 204, login, roles, carrito, compra, contenido fijo, y `RutaProtegida` (sin sesión → login, cliente → bloqueado, admin → entra) |
 
 ## Otros comandos
 
@@ -127,7 +136,8 @@ npm run lint
 | `/checkout` | Paso 2: datos del comprador y entrega (precargados del perfil) | Con sesión |
 | `/compra/exitosa/:id` | Paso 3: compra exitosa con detalle de la orden | Con sesión |
 | `/compra/fallida` | Paso 3: pago rechazado (reintentar / volver al carrito) | Con sesión |
-| `/admin`, `/admin/usuarios` | Mantenedores de productos y usuarios (CRUD) | Admin / vendedor |
+| `/admin` | Panel: productos (CRUD), pedidos y su estado | Admin / vendedor (consulta) |
+| `/admin/usuarios`, `/admin/categorias` | Mantenedores de usuarios y categorías (CRUD) | Admin |
 
 > En el checkout, la casilla **"Demo: simular pago rechazado"** muestra la vista de pago fallido
 > sin descontar stock ni crear órdenes.
@@ -140,9 +150,9 @@ src/
   context/      Estado global con Context API: sesión, carrito, avisos (toast), confirmaciones
   hooks/        Hooks propios (useCart, useAuth, useFormulario, useCarga, useConfirmar, ...)
   pages/        Una página por ruta
-  services/     Llamadas a la API (fetch) — CRUD de productos, usuarios y órdenes
+  services/     Llamadas al API Gateway (fetch) — productos, categorías, usuarios, carrito, pedidos
   types/        Tipos TypeScript de los datos
+  data/         Contenido fijo (noticias, regiones, lanzamientos)
   utils/        Validaciones y formato (CLP, ofertas)
 tests/          Pruebas Jasmine + Karma
-db.json         "Base de datos" de json-server
 ```

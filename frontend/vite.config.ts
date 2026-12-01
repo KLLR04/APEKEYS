@@ -12,17 +12,12 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       port: 5173,
-      // json-server reescribe db.json en cada POST/PUT/DELETE. Sin esto, Vite lo detecta como
-      // un cambio de archivo y RECARGA la página del navegador después de cada guardado.
-      watch: { ignored: ['**/db.json'] },
       proxy: {
-        // Todo lo que React pida a /api/... Vite lo reenvía a json-server.
+        // Todo lo que React pida a /api/... Vite lo reenvía a gateway
         '/api': {
           // 127.0.0.1 y no "localhost": en Windows "localhost" a veces apunta a IPv6.
-          target: 'http://127.0.0.1:3000',
+          target: 'http://127.0.0.1:8080',
           changeOrigin: true,
-          // json-server no conoce el prefijo /api: /api/productos -> /productos
-          rewrite: (ruta) => ruta.replace(/^\/api/, ''),
         },
         // API pública de la tienda de Steam (no necesita clave). Se pasa por Vite porque
         // Steam no permite que un navegador la llame directo desde otra página (CORS).

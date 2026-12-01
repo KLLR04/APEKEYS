@@ -12,7 +12,7 @@ export default function TarjetaProducto({ producto: p }: { producto: Producto })
 
   return (
     <article className="card product-card h-100">
-      <Link to={`/ficha/${p.id}`} className="product-link" aria-label={`Ver detalle de ${p.nombre}`}>
+      <Link to={`/ficha/${p.idProducto}`} className="product-link" aria-label={`Ver detalle de ${p.nombre}`}>
         <div className="product-image">
           <ImagenProducto src={p.imagen} alt={`Portada de ${p.nombre}`} loading="lazy" />
           {p.stock <= 0 && <span className="stock-ribbon">Agotado</span>}
@@ -20,8 +20,8 @@ export default function TarjetaProducto({ producto: p }: { producto: Producto })
         </div>
       </Link>
       <div className="card-body d-flex flex-column">
-        <span className="badge text-bg-secondary align-self-start mb-2">{p.categoria}</span>
-        <Link to={`/ficha/${p.id}`} className="product-title-link">
+        <span className="badge text-bg-secondary align-self-start mb-2">{p.categoria.nombre}</span>
+        <Link to={`/ficha/${p.idProducto}`} className="product-title-link">
           <h3 className="h5">{p.nombre}</h3>
         </Link>
         <div className="product-meta">

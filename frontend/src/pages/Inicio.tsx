@@ -13,6 +13,7 @@ import video from '../video/instrucciones-compra.mp4'
 import portada from '../img/video-portada.jpg'
 import fondoViceCity from '../img/Lanzamientos/vice-city.webp'
 import zeldaVertical from '../img/Lanzamientos/zelda-ocarina-vertical.webp'
+import { estaActivo } from '../utils/formato'
 
 const STEAM = 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps'
 
@@ -59,7 +60,7 @@ export default function Inicio() {
 
   // Destacados: los primeros 8 productos activos por orden alfabético.
   const destacados = (datos ?? [])
-    .filter((p) => p.activo)
+    .filter((p) => estaActivo(p))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
     .slice(0, 8)
 
@@ -70,7 +71,7 @@ export default function Inicio() {
         {/* Lleva a la ficha del producto GTA VI. Se busca por su código (no por el id) porque
             el id lo asigna json-server y puede ser distinto en cada computador.
             Si el producto aún no existe, lleva al catálogo. */}
-        <Link className="side-banner" to={productoGta6 ? `/ficha/${productoGta6.id}` : '/catalogo'}>
+        <Link className="side-banner" to={productoGta6 ? `/ficha/${productoGta6.idProducto}` : '/catalogo'}>
           <strong>
             Grand Theft
             <br />
@@ -118,7 +119,7 @@ export default function Inicio() {
                     </div>
                   ) : (
                     destacados.map((p) => (
-                      <div className="col" key={p.id}>
+                      <div className="col" key={p.idProducto}>
                         <TarjetaProducto producto={p} />
                       </div>
                     ))

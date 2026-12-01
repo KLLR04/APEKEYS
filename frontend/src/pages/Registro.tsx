@@ -39,7 +39,7 @@ export default function Registro() {
       run: '',
       fechaNacimiento: '',
       nombre: '',
-      apellidos: '',
+      apellido: '',
       email: '',
       password: '',
       password2: '',
@@ -50,7 +50,7 @@ export default function Registro() {
     {
       run: validarRun,
       nombre: (v) => validarTextoRequerido(v, 'El nombre', 50, 2),
-      apellidos: (v) => validarTextoRequerido(v, 'Los apellidos', 100, 2),
+      apellido: (v) => validarTextoRequerido(v, 'El apellido', 100, 2),
       email: validarCorreo,
       password: validarPassword,
       password2: (v, todos) => {
@@ -84,7 +84,7 @@ export default function Registro() {
     const resultado = await registrar({
       run: normalizarRun(valores.run),
       nombre: valores.nombre.trim(),
-      apellidos: valores.apellidos.trim(),
+      apellido: valores.apellido.trim(),
       email: valores.email.trim().toLowerCase(),
       password: valores.password,
       rol: 'cliente', // el registro público siempre crea clientes
@@ -172,15 +172,15 @@ export default function Registro() {
                 />
               </Campo>
 
-              <Campo etiqueta="Apellidos" htmlFor="regApellidos" error={errores.apellidos}>
+              <Campo etiqueta="Apellidos" htmlFor="regApellidos" error={errores.apellido}>
                 <input
-                  className={claseControl(errores.apellidos)}
+                  className={claseControl(errores.apellido)}
                   id="regApellidos"
                   type="text"
-                  name="apellidos"
+                  name="apellido"
                   maxLength={100}
                   autoComplete="family-name"
-                  value={valores.apellidos}
+                  value={valores.apellido}
                   onChange={cambiar}
                   onBlur={salir}
                 />

@@ -4,24 +4,24 @@ import Campo from '../Campo'
 import { claseControl } from '../../utils/formulario'
 import { useFormulario } from '../../hooks/useFormulario'
 import { useToast } from '../../hooks/useToast'
-import type { Producto } from '../../types'
+import type { Categoria, Producto } from '../../types'
+import { estaActivo } from '../../utils/formato'
 import {
   validarPrecio,
   validarStock,
-  validarTextoOpcional,
   validarTextoRequerido,
   validarUrlImagen,
 } from '../../utils/validaciones'
 
-const MAX_IMAGEN_BYTES = 400 * 1024 // 400 KB: la imagen viaja dentro de db.json
+const MAX_IMAGEN_BYTES = 400 * 1024 // 400 KB: la imagen se guarda como texto en la base de datos del catálogo
 
 const PLATAFORMAS = ['PC', 'Steam', 'PlayStation', 'Xbox']
 
 interface Props {
   producto: Producto | null // null = producto nuevo
   productos: Producto[] // para comprobar que código y nombre no se repitan
-  categorias: string[] // nombres que entrega el mantenedor de categorías
-  onGuardar: (datos: Omit<Producto, 'id'>) => Promise<boolean>
+  categorias: Categoria[] // las que entrega el mantenedor de categorías
+  onGuardar: (datos: Omit<Producto, 'idProducto'>) => Promise<boolean>
   onCancelar: () => void
 }
 
@@ -35,22 +35,25 @@ export default function FormularioProducto({ producto, productos, categorias, on
   const [leyendo, setLeyendo] = useState(false)
   const [mensaje, setMensaje] = useState('')
 
-  const id = producto?.id ?? null
-  const otros = productos.filter((p) => p.id !== id)
+  const id = producto?.idProducto ?? null
+  const otros = productos.filter((p) => p.idProducto !== id)
 
   const { valores, errores, cambiar, salir, validar } = useFormulario(
     {
       codigo: producto?.codigo ?? '',
       nombre: producto?.nombre ?? '',
       // Si la categoría del producto ya no existe (se eliminó), queda vacía para elegir otra.
-      categoria: producto && categorias.includes(producto.categoria) ? producto.categoria : '',
+      categoria:
+        producto && categorias.some((c) => c.idCategoria === producto.categoria.idCategoria)
+          ? producto.categoria.nombre
+          : '',
       plataforma: producto?.plataforma ?? '',
       // Precio y stock quedan VACÍOS en un producto nuevo: hay que escribirlos a propósito.
       precio: producto ? String(producto.precio) : '',
       stock: producto ? String(producto.stock) : '',
       stockCritico: producto ? String(producto.stockCritico) : '',
       descripcion: producto?.descripcion ?? '',
-      activo: producto?.activo ?? true,
+      activo: producto ? estaActivo(producto) : true,
       origenImagen: esArchivo ? 'archivo' : 'url',
       imagenUrl: producto && !esArchivo ? producto.imagen : '',
     },
@@ -75,7 +78,8 @@ export default function FormularioProducto({ producto, productos, categorias, on
       precio: validarPrecio,
       stock: (v) => validarStock(v, 'El stock'),
       stockCritico: (v) => (v.trim() ? validarStock(v, 'El stock crítico') : null),
-      descripcion: (v) => validarTextoOpcional(v, 'La descripción', 500),
+      // El backend exige descripción (máximo 500 caracteres).
+      descripcion: (v) => validarTextoRequerido(v, 'La descripción', 500, 10),
       imagenUrl: (v, todos) => (todos.origenImagen === 'url' ? validarUrlImagen(v) : null),
     },
   )
@@ -134,14 +138,15 @@ export default function FormularioProducto({ producto, productos, categorias, on
     await onGuardar({
       codigo: valores.codigo.trim(),
       nombre: valores.nombre.trim(),
-      categoria: valores.categoria,
+      // El backend necesita la categoría completa (con su idCategoria), no solo el nombre.
+      categoria: categorias.find((c) => c.nombre === valores.categoria)!,
       plataforma: valores.plataforma,
       precio: Number(valores.precio),
       stock: Number(valores.stock),
       stockCritico: Number(valores.stockCritico),
       descripcion: valores.descripcion.trim(),
       imagen: valores.origenImagen === 'url' ? valores.imagenUrl.trim() : imagenArchivo,
-      activo: valores.activo,
+      disponibilidad: valores.activo ? 'S' : 'N',
     })
   }
 
@@ -201,7 +206,7 @@ export default function FormularioProducto({ producto, productos, categorias, on
             >
               <option value="">Selecciona una categoría</option>
               {categorias.map((c) => (
-                <option key={c}>{c}</option>
+                <option key={c.idCategoria}>{c.nombre}</option>
               ))}
             </select>
           </Campo>
@@ -281,7 +286,7 @@ export default function FormularioProducto({ producto, productos, categorias, on
             etiqueta="Descripción"
             htmlFor="prodDescripcion"
             className="span-2"
-            ayuda="Opcional. Máximo 500 caracteres."
+            ayuda="Entre 10 y 500 caracteres."
             error={errores.descripcion}
           >
             <textarea

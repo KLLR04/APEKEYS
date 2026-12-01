@@ -9,7 +9,7 @@ import { useTitulo } from '../hooks/useTitulo'
 import { useToast } from '../hooks/useToast'
 import { useConfirmar } from '../hooks/useConfirmar'
 import { listarCategorias } from '../services/categorias'
-import { listarOrdenes } from '../services/ordenes'
+import { cambiarEstadoOrden, listarOrdenes } from '../services/ordenes'
 import {
   actualizarProducto,
   crearProducto,
@@ -18,7 +18,7 @@ import {
   modificarProducto,
 } from '../services/productos'
 import { listarUsuarios } from '../services/usuarios'
-import { etiquetaRol, formatearCLP } from '../utils/formato'
+import { ESTADOS_PEDIDO, etiquetaRol, formatearCLP, formatearFechaLarga, estaActivo } from '../utils/formato'
 import type { Producto } from '../types'
 
 export default function AdminPanel() {
@@ -51,6 +51,16 @@ export default function AdminPanel() {
     if (hash && listo) document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' })
   }, [hash, listo])
 
+  async function ejecutarPedido(accion: () => Promise<unknown>, exito: string) {
+    try {
+      await accion()
+      ordenesQ.recargar()
+      mostrar(exito)
+    } catch (e) {
+      mostrar(e instanceof Error ? e.message : 'No se pudo actualizar el pedido.', true)
+    }
+  }
+
   async function ejecutar(accion: () => Promise<unknown>, exito: string) {
     try {
       await accion()
@@ -63,12 +73,12 @@ export default function AdminPanel() {
     }
   }
 
-  async function guardarProducto(datos: Omit<Producto, 'id'>) {
+  async function guardarProducto(datos: Omit<Producto, 'idProducto'>) {
     const editando = edicion?.producto
     const ok = await ejecutar(
       // Al editar se parte del producto original: así se conservan los campos que el formulario
       // no muestra (precio de oferta, id de Steam, galería) y solo cambian los del formulario.
-      () => (editando ? actualizarProducto({ ...editando, ...datos, id: editando.id }) : crearProducto(datos)),
+      () => (editando ? actualizarProducto({ ...editando, ...datos, idProducto: editando.idProducto }) : crearProducto(datos)),
       editando ? 'Producto actualizado' : 'Producto creado',
     )
     if (ok) setEdicion(null)
@@ -83,23 +93,23 @@ export default function AdminPanel() {
       peligroso: true,
     })
     if (!ok) return
-    if (edicion?.producto?.id === p.id) setEdicion(null)
-    ejecutar(() => eliminarProducto(p.id), 'Producto eliminado')
+    if (edicion?.producto?.idProducto === p.idProducto) setEdicion(null)
+    ejecutar(() => eliminarProducto(p.idProducto), 'Producto eliminado')
   }
 
   const bajoStock = productos.filter((p) => p.stock <= p.stockCritico)
   const filasAlertas = bajoStock.length ? bajoStock : productos.slice(0, 5)
-  const ventas = ordenes.reduce((suma, o) => suma + o.total, 0)
+  const ventas = ordenes.reduce((suma, o) => suma + o.totalAPagar, 0)
   const termino = texto.trim().toLowerCase()
 
   const visibles = productos
     .filter((p) => {
       const coincideTexto =
-        !termino || [p.codigo, p.nombre, p.categoria, p.plataforma].join(' ').toLowerCase().includes(termino)
+        !termino || [p.codigo, p.nombre, p.categoria.nombre, p.plataforma].join(' ').toLowerCase().includes(termino)
       const coincideEstado =
         estado === '' ||
-        (estado === 'activo' && p.activo) ||
-        (estado === 'inactivo' && !p.activo) ||
+        (estado === 'activo' && estaActivo(p)) ||
+        (estado === 'inactivo' && !estaActivo(p)) ||
         (estado === 'critico' && p.stock <= p.stockCritico)
       return coincideTexto && coincideEstado
     })
@@ -151,7 +161,7 @@ export default function AdminPanel() {
                   key={edicion.clave}
                   producto={edicion.producto}
                   productos={productos}
-                  categorias={categoriasQ.datos.map((c) => c.nombre).sort((a, b) => a.localeCompare(b, 'es'))}
+                  categorias={[...categoriasQ.datos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))}
                   onGuardar={guardarProducto}
                   onCancelar={() => setEdicion(null)}
                 />
@@ -223,17 +233,17 @@ export default function AdminPanel() {
                         </tr>
                       )}
                       {visibles.map((p) => (
-                        <tr key={p.id}>
+                        <tr key={p.idProducto}>
                           <td>{p.codigo}</td>
                           <td>{p.nombre}</td>
-                          <td>{p.categoria}</td>
+                          <td>{p.categoria.nombre}</td>
                           <td>{formatearCLP(p.precio)}</td>
                           <td className={p.stock <= 0 ? 'stock-cero' : p.stock <= p.stockCritico ? 'stock-bajo' : ''}>
                             {p.stock}
                           </td>
                           <td>
-                            <span className={`badge ${p.activo ? 'text-bg-success' : 'text-bg-secondary'}`}>
-                              {p.activo ? 'Activo' : 'Inactivo'}
+                            <span className={`badge ${estaActivo(p) ? 'text-bg-success' : 'text-bg-secondary'}`}>
+                              {estaActivo(p) ? 'Activo' : 'Inactivo'}
                             </span>
                           </td>
                           <td className="actions">
@@ -249,12 +259,12 @@ export default function AdminPanel() {
                               className="btn btn-secondary btn-sm"
                               onClick={() =>
                                 ejecutar(
-                                  () => modificarProducto(p.id, { activo: !p.activo }),
-                                  p.activo ? 'Producto desactivado' : 'Producto activado',
+                                  () => modificarProducto(p, { disponibilidad: estaActivo(p) ? 'N' : 'S' }),
+                                  estaActivo(p) ? 'Producto desactivado' : 'Producto activado',
                                 )
                               }
                             >
-                              {p.activo ? 'Desactivar' : 'Activar'}
+                              {estaActivo(p) ? 'Desactivar' : 'Activar'}
                             </button>
                             <button type="button" className="btn btn-danger btn-sm" onClick={() => eliminar(p)}>
                               Eliminar
@@ -276,7 +286,7 @@ export default function AdminPanel() {
             </article>
             <article className="card kpi">
               <span>Productos activos</span>
-              <strong>{productos.filter((p) => p.activo).length}</strong>
+              <strong>{productos.filter((p) => estaActivo(p)).length}</strong>
             </article>
             <article className="card kpi">
               <span>Stock crítico</span>
@@ -332,10 +342,10 @@ export default function AdminPanel() {
                     </tr>
                   )}
                   {filasAlertas.map((p) => (
-                    <tr key={p.id}>
+                    <tr key={p.idProducto}>
                       <td>{p.codigo}</td>
                       <td>{p.nombre}</td>
-                      <td>{p.categoria}</td>
+                      <td>{p.categoria.nombre}</td>
                       <td>{p.stock}</td>
                       <td>{p.stockCritico}</td>
                       <td>
@@ -372,34 +382,56 @@ export default function AdminPanel() {
                     <th scope="col">Productos</th>
                     <th scope="col">Unidades</th>
                     <th scope="col">Total</th>
+                    <th scope="col">Estado</th>
                   </tr>
                 </thead>
                 <tbody>
                   {ordenes.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="empty-state">
+                      <td colSpan={7} className="empty-state">
                         Aún no se registran compras. Haz una desde la tienda para verla aquí.
                       </td>
                     </tr>
                   )}
-                  {[...ordenes].reverse().map((o) => {
-                    const unidades = o.detalle.reduce((suma, d) => suma + d.cantidad, 0)
+                  {ordenes.map((o) => {
+                    const unidades = o.productos.reduce((suma, d) => suma + d.cantidad, 0)
                     return (
-                      <tr key={o.id}>
-                        <td>#{o.id}</td>
-                        <td>{new Date(o.fecha).toLocaleString('es-CL')}</td>
-                        <td>{o.usuario}</td>
+                      <tr key={o.idPedido}>
+                        <td>#{o.idPedido}</td>
+                        <td>{formatearFechaLarga(o.fechaPedido)}</td>
+                        <td>{o.comprador?.nombre ?? o.usuarioEmail}</td>
                         <td>
                           <ul className="orden-productos">
-                            {o.detalle.map((linea) => (
-                              <li key={linea.productId}>
-                                <strong>{linea.nombre}</strong> × {linea.cantidad}
+                            {o.productos.map((linea) => (
+                              <li key={linea.productoId}>
+                                <strong>{linea.nombreProducto}</strong> × {linea.cantidad}
                               </li>
                             ))}
                           </ul>
                         </td>
                         <td>{unidades === 1 ? '1 unidad' : `${unidades} unidades`}</td>
-                        <td>{formatearCLP(o.total)}</td>
+                        <td>{formatearCLP(o.totalAPagar)}</td>
+                        <td>
+                          {esAdmin ? (
+                            <select
+                              className="form-select form-select-sm"
+                              aria-label={`Estado del pedido ${o.idPedido}`}
+                              value={o.estado}
+                              onChange={(e) =>
+                                ejecutarPedido(
+                                  () => cambiarEstadoOrden(o.idPedido, e.target.value as 'P' | 'E' | 'R'),
+                                  'Estado del pedido actualizado',
+                                )
+                              }
+                            >
+                              {Object.entries(ESTADOS_PEDIDO).map(([valor, texto]) => (
+                                <option key={valor} value={valor}>{texto}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            ESTADOS_PEDIDO[o.estado] ?? o.estado
+                          )}
+                        </td>
                       </tr>
                     )
                   })}

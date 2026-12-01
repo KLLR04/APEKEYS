@@ -3,62 +3,47 @@ import type { ReactNode } from 'react'
 import { AuthContext } from './AuthContext'
 import type { ResultadoAuth } from './AuthContext'
 import type { Sesion, Usuario } from '../types'
-import {
-  buscarUsuarioPorEmail,
-  crearUsuario,
-  listarUsuarios,
-  obtenerUsuario,
-} from '../services/usuarios'
-import { normalizarRun } from '../utils/validaciones'
+import { ErrorApi, guardarToken, leerToken } from '../services/api'
+import { login, obtenerPerfil, registrarUsuario, renovarToken, rolDesdeBackend } from '../services/usuarios'
 
-const CLAVE = 'apekeys_sesion'
+// El token del backend dura 60 minutos: se renueva cada 40 para que la sesión no se corte.
+const RENOVAR_CADA_MS = 40 * 60 * 1000
 
-// sessionStorage: la sesión dura mientras la pestaña esté abierta (igual que en el original).
-function leerIdGuardado(): number | null {
-  try {
-    const crudo = sessionStorage.getItem(CLAVE)
-    return crudo ? Number(crudo) : null
-  } catch {
-    return null
-  }
-}
-
-function guardarId(id: number | null) {
-  try {
-    if (id === null) sessionStorage.removeItem(CLAVE)
-    else sessionStorage.setItem(CLAVE, String(id))
-  } catch {
-    /* si el navegador bloquea el almacenamiento, simplemente no se recuerda la sesión */
-  }
-}
-
-const aSesion = (u: Usuario): Sesion => ({
-  id: u.id,
+const aSesion = (u: Pick<Usuario, 'nombre' | 'apellido' | 'email' | 'rol'>): Sesion => ({
   nombre: u.nombre,
-  apellidos: u.apellidos,
+  apellido: u.apellido,
   email: u.email,
   rol: u.rol,
 })
 
+// La sesión es el token JWT que entrega ms-usuario al iniciar sesión.
+// Se guarda en sessionStorage (dura mientras la pestaña esté abierta) y api.ts lo
+// agrega a cada petición como "Authorization: Bearer <token>".
 export default function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Sesion | null>(null)
-  const [cargando, setCargando] = useState(() => leerIdGuardado() !== null)
+  const [cargando, setCargando] = useState(() => leerToken() !== null)
   const [sesionCerrada, setSesionCerrada] = useState(false)
 
-  // Al abrir la app: si hay un id guardado, se confirma con la API que el usuario
-  // existe y sigue activo (así el rol siempre es el real, no el que quedó guardado).
+  // Al abrir la app: si hay un token guardado, se pregunta al backend quién es (GET /usuarios/perfil).
+  // Si el token expiró o la cuenta ya no existe, la API responde 401/404 y se queda como visitante.
   useEffect(() => {
-    const id = leerIdGuardado()
-    if (id === null) return
+    if (leerToken() === null) return
     let activo = true
-    obtenerUsuario(id)
+    obtenerPerfil()
       .then((u) => {
         if (!activo) return
-        if (u.activo) setUsuario(aSesion(u))
-        else guardarId(null)
+        if (!u.activo) {
+          guardarToken(null)
+          return
+        }
+        setUsuario(aSesion(u))
+        // Al recargar la página se cambia el token por uno nuevo (la hora de expiración vuelve a empezar).
+        renovarToken()
+          .then((r) => guardarToken(r.token))
+          .catch(() => {})
       })
       .catch(() => {
-        /* sin API o usuario borrado: queda como visitante */
+        if (activo) guardarToken(null)
       })
       .finally(() => {
         if (activo) setCargando(false)
@@ -68,45 +53,56 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // Mientras haya sesión, se pide un token nuevo cada cierto tiempo (POST /auth/renovar).
+  // Si el backend lo rechaza (cuenta borrada o desactivada), se cierra la sesión.
+  useEffect(() => {
+    if (!usuario) return
+    const intervalo = setInterval(() => {
+      renovarToken()
+        .then((r) => guardarToken(r.token))
+        .catch((e) => {
+          if (e instanceof ErrorApi && (e.estado === 401 || e.estado === 403)) {
+            guardarToken(null)
+            setUsuario(null)
+          }
+        })
+    }, RENOVAR_CADA_MS)
+    return () => clearInterval(intervalo)
+  }, [usuario])
+
   const valor = useMemo(() => {
     async function iniciarSesion(email: string, password: string): Promise<ResultadoAuth> {
       try {
-        const [encontrado] = await buscarUsuarioPorEmail(email.trim().toLowerCase())
-        // Mensaje genérico a propósito: no revelamos si el correo existe.
-        if (!encontrado || encontrado.password !== password)
-          return { ok: false, mensaje: 'Correo o contraseña incorrectos.' }
-        if (!encontrado.activo)
-          return { ok: false, mensaje: 'Esta cuenta está desactivada. Contacta al administrador.' }
-        const sesion = aSesion(encontrado)
-        guardarId(sesion.id)
+        const respuesta = await login(email.trim().toLowerCase(), password)
+        guardarToken(respuesta.token)
+        const sesion = aSesion({ ...respuesta, rol: rolDesdeBackend(respuesta.rol) })
         setUsuario(sesion)
         setSesionCerrada(false)
         return { ok: true, sesion }
       } catch (e) {
+        // 401 = correo o contraseña incorrectos (mensaje genérico a propósito: no revela si el correo existe).
+        if (e instanceof ErrorApi && e.estado === 401) return { ok: false, mensaje: 'Correo o contraseña incorrectos.' }
         return { ok: false, mensaje: e instanceof Error ? e.message : 'Error de conexión.' }
       }
     }
 
-    async function registrar(datos: Omit<Usuario, 'id'>): Promise<ResultadoAuth> {
+    async function registrar(datos: Usuario): Promise<ResultadoAuth> {
       try {
-        const existentes = await listarUsuarios()
-        if (existentes.some((u) => normalizarRun(u.run) === normalizarRun(datos.run)))
-          return { ok: false, campo: 'run', mensaje: 'Ya existe una cuenta registrada con ese RUN.' }
-        if (existentes.some((u) => u.email.toLowerCase() === datos.email.toLowerCase()))
-          return { ok: false, campo: 'email', mensaje: 'Ya existe una cuenta con ese correo.' }
-        const creado = await crearUsuario(datos)
-        const sesion = aSesion(creado)
-        guardarId(sesion.id)
-        setUsuario(sesion)
-        setSesionCerrada(false)
-        return { ok: true, sesion }
+        await registrarUsuario(datos)
       } catch (e) {
+        if (e instanceof ErrorApi && e.estado === 409) {
+          // El backend avisa qué dato está repetido.
+          const campo = /RUN/i.test(e.message) ? 'run' : 'email'
+          return { ok: false, campo, mensaje: e.message }
+        }
         return { ok: false, mensaje: e instanceof Error ? e.message : 'Error de conexión.' }
       }
+      // Cuenta creada: se inicia sesión de inmediato con los mismos datos.
+      return iniciarSesion(datos.email, datos.password ?? '')
     }
 
     function cerrarSesion() {
-      guardarId(null)
+      guardarToken(null)
       setUsuario(null)
       setSesionCerrada(true)
     }

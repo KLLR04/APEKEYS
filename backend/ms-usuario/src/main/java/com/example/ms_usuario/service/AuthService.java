@@ -63,6 +63,14 @@ public class AuthService {
             );
         }
 
+        // una cuenta desactivada por el administrador no puede entrar
+        if (!usuario.getActivo()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Esta cuenta está desactivada. Contacta al administrador."
+            );
+        }
+
         String rol = usuario.getTipoUsuario()
                 .getDescripcion()
                 .trim()
@@ -75,6 +83,40 @@ public class AuthService {
 
         return new LoginResponseDTO(
                 token,
+                "Bearer",
+                usuario.getEmail(),
+                usuario.getNombre(),
+                usuario.getApellido(),
+                rol
+        );
+    }
+
+    // entregar un token nuevo al usuario que ya tiene uno valido (renovacion de la sesion)
+    // se vuelve a revisar la cuenta: si fue desactivada o borrada, no se renueva
+    public LoginResponseDTO renovar(String email) {
+
+        if (email == null || email.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No autenticado");
+        }
+
+        Usuario usuario = usuarioRepository
+                .findById(email.trim().toLowerCase(Locale.ROOT))
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "La cuenta ya no existe"
+                ));
+
+        if (!usuario.getActivo()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Esta cuenta está desactivada. Contacta al administrador."
+            );
+        }
+
+        String rol = usuario.getTipoUsuario().getDescripcion().trim().toUpperCase(Locale.ROOT);
+
+        return new LoginResponseDTO(
+                jwtService.generarToken(usuario.getEmail(), rol),
                 "Bearer",
                 usuario.getEmail(),
                 usuario.getNombre(),

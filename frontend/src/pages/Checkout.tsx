@@ -1,41 +1,40 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import Campo from '../components/Campo'
 import PasosCompra from '../components/PasosCompra'
 import { Cargando, ErrorApiMensaje } from '../components/MensajeEstado'
-import { useAuth } from '../hooks/useAuth'
 import { useCarga } from '../hooks/useCarga'
 import { useCart } from '../hooks/useCart'
 import { useFormulario } from '../hooks/useFormulario'
 import { useTitulo } from '../hooks/useTitulo'
 import { listarRegiones } from '../services/contenido'
 import { crearOrden } from '../services/ordenes'
-import { listarProductos, modificarProducto } from '../services/productos'
-import { obtenerUsuario } from '../services/usuarios'
+import { listarProductos } from '../services/productos'
+import { obtenerPerfil } from '../services/usuarios'
+import { ErrorApi } from '../services/api'
 import { claseControl } from '../utils/formulario'
-import { formatearCLP, precioFinal } from '../utils/formato'
+import { formatearCLP, precioFinal, estaActivo } from '../utils/formato'
 import { validarCorreo, validarTextoRequerido } from '../utils/validaciones'
-import type { ItemCarrito, LineaOrden, Producto, Region, Usuario } from '../types'
+import type { ItemCarrito, Producto, Region, Usuario } from '../types'
 
 // Paso 2 de la compra. Carga lo necesario y, cuando está todo, dibuja el formulario
 // con los datos del usuario ya completados (requisito de la rúbrica).
 export default function Checkout() {
   useTitulo('Checkout | APEKEYS')
-  const { usuario } = useAuth()
-  const { items } = useCart()
+  const { items, cargado } = useCart()
   const productos = useCarga(listarProductos)
   const regiones = useCarga(listarRegiones)
-  const cargarPerfil = useCallback(() => obtenerUsuario(usuario!.id), [usuario])
-  const perfil = useCarga(cargarPerfil)
+  // Datos del usuario conectado (GET /usuarios/perfil con su token).
+  const perfil = useCarga(obtenerPerfil)
   // Al pagar se vacía el carrito; esta bandera evita que la guardia de abajo nos mande
   // de vuelta a /carrito antes de llegar a la página de compra exitosa.
   const [pagado, setPagado] = useState(false)
 
-  if (!items.length && !pagado) return <Navigate to="/carrito" replace />
+  if (cargado && !items.length && !pagado) return <Navigate to="/carrito" replace />
 
   const error = productos.error ?? regiones.error ?? perfil.error
-  const listo = productos.datos && regiones.datos && perfil.datos
+  const listo = cargado && productos.datos && regiones.datos && perfil.datos
 
   return (
     <div className="container">
@@ -81,7 +80,7 @@ function FormularioCheckout({ perfil, regiones, productos, items, onPagado }: Pr
 
   const { valores, errores, cambiar, salir, ponerValor, validar } = useFormulario(
     {
-      nombre: `${perfil.nombre} ${perfil.apellidos}`.trim(),
+      nombre: `${perfil.nombre} ${perfil.apellido}`.trim(),
       email: perfil.email,
       direccion: perfil.direccion ?? '',
       region: perfil.region ?? '',
@@ -100,7 +99,7 @@ function FormularioCheckout({ perfil, regiones, productos, items, onPagado }: Pr
 
   const comunas = regiones.find((r) => r.nombre === valores.region)?.comunas ?? []
   const lineas = items.flatMap((item) => {
-    const producto = productos.find((p) => p.id === item.productId)
+    const producto = productos.find((p) => p.idProducto === item.productoId)
     return producto ? [{ item, producto }] : []
   })
   const total = lineas.reduce((s, { item, producto }) => s + precioFinal(producto) * item.cantidad, 0)
@@ -118,56 +117,37 @@ function FormularioCheckout({ perfil, regiones, productos, items, onPagado }: Pr
 
     setProcesando(true)
     try {
-      // Revisión final con el stock y precio REALES de la API (otro cliente pudo comprar antes).
+      // Revisión rápida con el catálogo actual (otro cliente pudo comprar antes).
       const actuales = await listarProductos()
-      const detalle: LineaOrden[] = []
       for (const { item, producto } of lineas) {
-        const p = actuales.find((x) => x.id === producto.id)
-        if (!p || !p.activo || precioFinal(p) !== precioFinal(producto) || item.cantidad > p.stock) {
+        const p = actuales.find((x) => x.idProducto === producto.idProducto)
+        if (!p || !estaActivo(p) || precioFinal(p) !== precioFinal(producto) || item.cantidad > p.stock) {
           setAviso('El catálogo cambió mientras comprabas. Vuelve al carrito para revisarlo.')
           return
         }
-        detalle.push({
-          productId: p.id,
-          codigo: p.codigo,
-          nombre: p.nombre,
-          precio: precioFinal(p),
-          cantidad: item.cantidad,
-          subtotal: precioFinal(p) * item.cantidad,
-        })
       }
 
-      // Se descuenta el stock y luego se registra la orden. Si algo falla a mitad de
-      // camino, se devuelve el stock que ya se había descontado.
-      const descontados: Producto[] = []
+      // El backend (ms-pedidos) arma el pedido con el carrito del servidor, cobra el precio real
+      // y descuenta el stock de todo el pedido de una vez: o se descuenta todo o nada.
       try {
-        for (const linea of detalle) {
-          const p = actuales.find((x) => x.id === linea.productId)!
-          await modificarProducto(p.id, { stock: p.stock - linea.cantidad })
-          descontados.push(p)
-        }
         const orden = await crearOrden({
-          usuarioId: perfil.id,
-          usuario: perfil.email,
-          fecha: new Date().toISOString(),
-          total: detalle.reduce((s, l) => s + l.subtotal, 0),
-          estado: 'Pagada (simulada)',
-          detalle,
+          compradorNombre: valores.nombre.trim(),
+          compradorEmail: valores.email.trim().toLowerCase(),
+          direccion: valores.direccion.trim(),
+          comuna: valores.comuna,
+          region: valores.region,
           entrega: valores.entrega === 'cuenta' ? 'Clave en mi cuenta' : 'Clave por correo',
-          comprador: {
-            nombre: valores.nombre.trim(),
-            email: valores.email.trim().toLowerCase(),
-            direccion: valores.direccion.trim(),
-            comuna: valores.comuna,
-            region: valores.region,
-          },
         })
         onPagado()
         vaciar()
-        navigate(`/compra/exitosa/${orden.id}`, { replace: true })
-      } catch {
-        for (const p of descontados) await modificarProducto(p.id, { stock: p.stock }).catch(() => {})
-        navigate('/compra/fallida', { state: { motivo: 'No pudimos registrar la compra. No se descontó stock.' } })
+        navigate(`/compra/exitosa/${orden.idPedido}`, { replace: true })
+      } catch (err) {
+        // 400 = el backend rechazó la compra (sin stock, producto no disponible...): no se descontó nada.
+        const motivo =
+          err instanceof ErrorApi && err.estado === 400
+            ? `${err.message}. No se descontó stock.`
+            : 'No pudimos registrar la compra. No se descontó stock.'
+        navigate('/compra/fallida', { state: { motivo } })
       }
     } catch (err) {
       setAviso(err instanceof Error ? err.message : 'No se pudo conectar con la API.')
@@ -257,7 +237,7 @@ function FormularioCheckout({ perfil, regiones, productos, items, onPagado }: Pr
           <h2 className="h5">Tu pedido</h2>
           <ul className="list-unstyled mb-0">
             {lineas.map(({ item, producto }) => (
-              <li key={producto.id} className="d-flex justify-content-between gap-2 py-1">
+              <li key={producto.idProducto} className="d-flex justify-content-between gap-2 py-1">
                 <span>{producto.nombre} × {item.cantidad}</span>
                 <span>{formatearCLP(precioFinal(producto) * item.cantidad)}</span>
               </li>

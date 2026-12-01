@@ -1,0 +1,11 @@
+# Nunca subir claves ni credenciales
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.ppk
+
+# IDE
+.idea/
+.vscode/

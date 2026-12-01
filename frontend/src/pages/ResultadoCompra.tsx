@@ -21,7 +21,7 @@ export function CompraExitosa() {
       {error && <ErrorApiMensaje mensaje="No encontramos esa orden." />}
       {orden && (
         <section className="card form-card">
-          <span className="eyebrow">Orden #{orden.id}</span>
+          <span className="eyebrow">Orden #{orden.idPedido}</span>
           <h1 className="text-success">¡Compra exitosa!</h1>
           <p>
             {orden.comprador
@@ -30,7 +30,7 @@ export function CompraExitosa() {
           </p>
           <dl className="row mb-3">
             <dt className="col-sm-4">Fecha</dt>
-            <dd className="col-sm-8">{formatearFechaLarga(orden.fecha)}</dd>
+            <dd className="col-sm-8">{formatearFechaLarga(orden.fechaPedido)}</dd>
             {orden.entrega && (
               <>
                 <dt className="col-sm-4">Entrega</dt>
@@ -53,16 +53,16 @@ export function CompraExitosa() {
                 <tr><th>Producto</th><th>Cant.</th><th className="text-end">Subtotal</th></tr>
               </thead>
               <tbody>
-                {orden.detalle.map((d) => (
-                  <tr key={d.productId}>
-                    <td>{d.nombre}</td>
+                {orden.productos.map((d) => (
+                  <tr key={d.productoId}>
+                    <td>{d.nombreProducto}</td>
                     <td>{d.cantidad}</td>
                     <td className="text-end">{formatearCLP(d.subtotal)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr><th colSpan={2}>Total</th><th className="text-end">{formatearCLP(orden.total)}</th></tr>
+                <tr><th colSpan={2}>Total</th><th className="text-end">{formatearCLP(orden.totalAPagar)}</th></tr>
               </tfoot>
             </table>
           </div>

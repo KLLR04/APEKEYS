@@ -28,7 +28,7 @@ export default function Contacto() {
         <section className="card form-card">
           <h2>Formulario de contacto</h2>
           {/* key: cuando termina de cargar la sesión se vuelve a crear el formulario ya prellenado */}
-          <FormularioContacto key={cargando ? 'cargando' : (usuario?.id ?? 'visita')} usuario={usuario} />
+          <FormularioContacto key={cargando ? 'cargando' : (usuario?.email ?? 'visita')} usuario={usuario} />
         </section>
 
         <aside className="card card-body">
@@ -46,7 +46,7 @@ function FormularioContacto({ usuario }: { usuario: Sesion | null }) {
 
   // Si hay sesión iniciada, se precargan nombre y correo.
   const inicial = {
-    nombre: usuario ? `${usuario.nombre} ${usuario.apellidos}`.trim() : '',
+    nombre: usuario ? `${usuario.nombre} ${usuario.apellido}`.trim() : '',
     email: usuario?.email ?? '',
     comentario: '',
   }
@@ -69,11 +69,10 @@ function FormularioContacto({ usuario }: { usuario: Sesion | null }) {
         nombre: valores.nombre.trim(),
         email: valores.email.trim().toLowerCase(),
         comentario: valores.comentario.trim(),
-        fecha: new Date().toISOString(),
       })
-      setMensaje({ texto: 'Mensaje guardado en esta demostración.', ok: true })
+      setMensaje({ texto: 'Mensaje enviado. Te responderemos a la brevedad.', ok: true })
       reiniciar({ nombre: '', email: '', comentario: '' })
-      mostrar('Mensaje guardado')
+      mostrar('Mensaje enviado')
     } catch (err) {
       setMensaje({ texto: err instanceof Error ? err.message : 'No se pudo guardar el mensaje.', ok: false })
     }

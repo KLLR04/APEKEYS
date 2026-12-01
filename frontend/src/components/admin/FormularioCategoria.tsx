@@ -3,7 +3,6 @@ import type { FormEvent } from 'react'
 import Campo from '../Campo'
 import { claseControl } from '../../utils/formulario'
 import { useFormulario } from '../../hooks/useFormulario'
-import { SIN_CATEGORIA } from '../../services/categorias'
 import { validarTextoRequerido } from '../../utils/validaciones'
 import type { Categoria } from '../../types'
 
@@ -18,7 +17,7 @@ const clave = (texto: string) =>
 interface Props {
   categoria: Categoria | null // null = categoría nueva
   categorias: Categoria[] // para comprobar que el nombre no se repita
-  onGuardar: (datos: Omit<Categoria, 'id'>) => Promise<boolean>
+  onGuardar: (datos: Omit<Categoria, 'idCategoria'>) => Promise<boolean>
   onCancelar: () => void
 }
 
@@ -26,7 +25,7 @@ export default function FormularioCategoria({ categoria, categorias, onGuardar, 
   const panel = useRef<HTMLElement>(null)
   const [mensaje, setMensaje] = useState('')
   const editando = categoria !== null
-  const otras = categorias.filter((c) => c.id !== categoria?.id)
+  const otras = categorias.filter((c) => c.idCategoria !== categoria?.idCategoria)
 
   const { valores, errores, cambiar, salir, validar } = useFormulario(
     { nombre: categoria?.nombre ?? '' },
@@ -34,7 +33,6 @@ export default function FormularioCategoria({ categoria, categorias, onGuardar, 
       nombre: (v) => {
         const base = validarTextoRequerido(v, 'El nombre', 40, 2)
         if (base) return base
-        if (clave(v) === clave(SIN_CATEGORIA)) return `"${SIN_CATEGORIA}" es un nombre reservado por el sistema.`
         return otras.some((c) => clave(c.nombre) === clave(v)) ? 'Ya existe una categoría con ese nombre.' : null
       },
     },

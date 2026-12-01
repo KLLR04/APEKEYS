@@ -2,7 +2,10 @@
 // El navegador llama a /steamgriddb/... y Vite lo reenvía agregando la clave (ver vite.config.ts).
 // Así la clave nunca queda escrita en el código que descarga el visitante.
 
-const BASE = '/steamgriddb'
+import { API_URL } from './api'
+
+// En desarrollo la clave la agrega Vite; en AWS la agrega el API Gateway (variable STEAMGRIDDB_API_KEY).
+const BASE = `${API_URL}/steamgriddb`
 
 export interface ImagenSteamGridDB {
   id: number

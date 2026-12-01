@@ -7,12 +7,12 @@ export type ResultadoAuth =
 
 export interface AuthValor {
   usuario: Sesion | null
-  // true mientras se confirma con la API quién es el usuario guardado en sessionStorage
+  // true mientras se confirma con la API de quién es el token guardado en sessionStorage
   cargando: boolean
   // true si la persona acaba de cerrar sesión (para no mandarla a /login?next=<página protegida>)
   sesionCerrada: boolean
   iniciarSesion: (email: string, password: string) => Promise<ResultadoAuth>
-  registrar: (datos: Omit<Usuario, 'id'>) => Promise<ResultadoAuth>
+  registrar: (datos: Usuario) => Promise<ResultadoAuth>
   cerrarSesion: () => void
 }
 

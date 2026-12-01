@@ -45,6 +45,9 @@ public class SecurityConfig {
 
                     // permitir la ruta de error
                     .requestMatchers("/error").permitAll()
+
+                    // permitir ver la documentacion de la api (swagger) sin token
+                    .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                     // permitir a ms catalogo limpiar referencias de productos eliminados
                     .requestMatchers(HttpMethod.DELETE, "/api/favoritos/interno/**")
                             .hasRole("SERVICIO_INTERNO")

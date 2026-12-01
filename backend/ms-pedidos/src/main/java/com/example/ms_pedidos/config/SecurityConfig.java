@@ -45,13 +45,17 @@ public class SecurityConfig {
 
                     // permitir la ruta de error
                     .requestMatchers("/error").permitAll()
+
+                    // permitir ver la documentacion de la api (swagger) sin token
+                    .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                     // permitir a ms catalogo limpiar referencias de productos eliminados
                     .requestMatchers(HttpMethod.DELETE, "/api/carritos/interno/**")
                             .hasRole("SERVICIO_INTERNO")
 
                     // restringir la gestion de todos los pedidos al administrador
+                    // el vendedor tambien puede ver todos los pedidos (solo consulta)
                     .requestMatchers("/api/pedidos/admin", "/api/pedidos/admin/**")
-                            .hasRole("ADMINISTRADOR")
+                            .hasAnyRole("ADMINISTRADOR", "VENDEDOR")
 
                     .requestMatchers(HttpMethod.PUT, "/api/pedidos/*/estado")
                             .hasRole("ADMINISTRADOR")

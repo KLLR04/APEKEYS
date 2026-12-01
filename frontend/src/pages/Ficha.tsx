@@ -9,6 +9,7 @@ import { useAgregarAlCarrito } from '../hooks/useAgregarAlCarrito'
 import { listarProductos, obtenerProducto } from '../services/productos'
 import Precio from '../components/Precio'
 import type { Producto } from '../types'
+import { estaActivo } from '../utils/formato'
 
 export default function Ficha() {
   const { id } = useParams()
@@ -21,7 +22,7 @@ export default function Ficha() {
 
   // 404 de la API = no existe. Otro error (ej. API apagada) se muestra como error.
   const noExiste = error !== undefined && /404/.test(error)
-  const noEncontrado = noExiste || (producto !== undefined && !producto.activo)
+  const noEncontrado = noExiste || (producto !== undefined && !estaActivo(producto))
 
   return (
     <div className="container">
@@ -30,8 +31,8 @@ export default function Ficha() {
         <span>›</span>
         <Link to="/catalogo">Productos</Link>
         <span>›</span>
-        <Link to={producto ? `/catalogo?categoria=${encodeURIComponent(producto.categoria)}` : '/catalogo'}>
-          {producto ? producto.categoria : 'Categoría'}
+        <Link to={producto ? `/catalogo?categoria=${encodeURIComponent(producto.categoria.nombre)}` : '/catalogo'}>
+          {producto ? producto.categoria.nombre : 'Categoría'}
         </Link>
       </nav>
 
@@ -48,9 +49,9 @@ export default function Ficha() {
         </div>
       )}
 
-      {producto && producto.activo && (
+      {producto && estaActivo(producto) && (
         // key = id: al pasar a otro producto relacionado, el formulario de cantidad se reinicia.
-        <DetalleProducto key={producto.id} producto={producto} todos={todos ?? []} />
+        <DetalleProducto key={producto.idProducto} producto={producto} todos={todos ?? []} />
       )}
     </div>
   )
@@ -67,7 +68,7 @@ function DetalleProducto({ producto, todos }: { producto: Producto; todos: Produ
   }
 
   const relacionados = todos
-    .filter((p) => p.activo && p.categoria === producto.categoria && p.id !== producto.id)
+    .filter((p) => estaActivo(p) && p.categoria.idCategoria === producto.categoria.idCategoria && p.idProducto !== producto.idProducto)
     .slice(0, 4)
 
   let claseStock = 'badge text-bg-success'
@@ -90,7 +91,7 @@ function DetalleProducto({ producto, todos }: { producto: Producto; todos: Produ
         </div>
 
         <aside className="card detail-panel">
-          <span className="tag">{producto.categoria}</span>
+          <span className="tag">{producto.categoria.nombre}</span>
           <h1>{producto.nombre}</h1>
 
           <dl className="detail-specs">
@@ -159,7 +160,7 @@ function DetalleProducto({ producto, todos }: { producto: Producto; todos: Produ
           </div>
           <div className="cuadricula related-grid">
             {relacionados.map((p) => (
-              <Link key={p.id} className="card related-card" to={`/ficha/${p.id}`}>
+              <Link key={p.idProducto} className="card related-card" to={`/ficha/${p.idProducto}`}>
                 <ImagenProducto src={p.imagen} alt={`Portada de ${p.nombre}`} loading="lazy" />
                 <div className="related-body">
                   <strong>{p.nombre}</strong>

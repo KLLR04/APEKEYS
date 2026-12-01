@@ -1,5 +1,5 @@
 // Pruebas de renderizado de listas y renderizado condicional sobre la página Catálogo.
-// La API se simula con un "fetch" falso, así no hace falta levantar json-server.
+// La API se simula con un "fetch" falso, así no hace falta levantar el backend.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import Catalogo from '../src/pages/Catalogo'
@@ -13,16 +13,16 @@ afterEach(cleanup)
 
 function crear(id: number, nombre: string, extra: Partial<Producto> = {}): Producto {
   return {
-    id, codigo: `G-00${id}`, nombre, categoria: 'Acción', plataforma: 'Steam',
-    precio: 10000, stock: 5, stockCritico: 1, descripcion: '', imagen: '', activo: true, ...extra,
+    idProducto: id, codigo: `G-00${id}`, nombre, categoria: { idCategoria: 1, nombre: 'Acción' }, plataforma: 'Steam',
+    precio: 10000, stock: 5, stockCritico: 1, descripcion: '', imagen: '', disponibilidad: 'S', ...extra,
   }
 }
 
 const datos: Producto[] = [
   crear(1, 'Alfa'),
   crear(2, 'Beta', { precioOferta: 5000 }),
-  crear(3, 'Gamma', { categoria: 'Aventura' }),
-  crear(4, 'Oculto', { activo: false }),
+  crear(3, 'Gamma', { categoria: { idCategoria: 2, nombre: 'Aventura' } }),
+  crear(4, 'Oculto', { disponibilidad: 'N' }),
 ]
 
 function dibujarCatalogo(props: { soloOfertas?: boolean } = {}) {
@@ -79,7 +79,7 @@ describe('<Catalogo /> (renderizado condicional del error)', () => {
     spyOn(window, 'fetch').and.rejectWith(new TypeError('Failed to fetch'))
     dibujarCatalogo()
     const alerta = await screen.findByRole('alert')
-    expect(alerta.textContent).toMatch(/npm run api/)
+    expect(alerta.textContent).toMatch(/API Gateway/)
     await waitFor(() => expect(screen.queryByText(/productos encontrados/)).toBeNull())
   })
 })

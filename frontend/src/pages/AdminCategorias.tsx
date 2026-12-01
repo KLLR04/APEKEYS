@@ -14,8 +14,6 @@ import {
   crearCategoria,
   eliminarCategoria,
   listarCategorias,
-  reasignarProductos,
-  SIN_CATEGORIA,
 } from '../services/categorias'
 import { listarProductos } from '../services/productos'
 import type { Categoria } from '../types'
@@ -34,10 +32,9 @@ export default function AdminCategorias() {
   const [edicion, setEdicion] = useState<{ categoria: Categoria | null; clave: number } | null>(null)
   const [texto, setTexto] = useState('')
 
-  // Cuántos productos usan cada categoría (el producto guarda el nombre, no el id).
+  // Cuántos productos usan cada categoría (el producto guarda el idCategoria).
   const conteo: Record<string, number> = {}
-  for (const p of productos) conteo[p.categoria] = (conteo[p.categoria] ?? 0) + 1
-  const sinCategoria = conteo[SIN_CATEGORIA] ?? 0
+  for (const p of productos) conteo[p.categoria.nombre] = (conteo[p.categoria.nombre] ?? 0) + 1
 
   async function ejecutar(accion: () => Promise<unknown>, exito: string) {
     try {
@@ -52,35 +49,33 @@ export default function AdminCategorias() {
     }
   }
 
-  async function guardar(datos: Omit<Categoria, 'id'>) {
+  async function guardar(datos: Omit<Categoria, 'idCategoria'>) {
     const editando = edicion?.categoria
-    const ok = await ejecutar(async () => {
-      if (!editando) return crearCategoria(datos)
-      // Primero los productos, después la categoría (ver comentario en services/categorias.ts).
-      if (editando.nombre !== datos.nombre) await reasignarProductos(editando.nombre, datos.nombre)
-      return actualizarCategoria({ ...datos, id: editando.id })
-    }, editando ? 'Categoría actualizada' : 'Categoría creada')
+    // Los productos guardan el id de la categoría: al renombrarla se actualizan solos.
+    const ok = await ejecutar(
+      () => (editando ? actualizarCategoria({ ...datos, idCategoria: editando.idCategoria }) : crearCategoria(datos)),
+      editando ? 'Categoría actualizada' : 'Categoría creada',
+    )
     if (ok) setEdicion(null)
     return ok
   }
 
   async function eliminar(c: Categoria) {
     const cantidad = conteo[c.nombre] ?? 0
+    // El backend no permite borrar una categoría que todavía tiene productos.
+    if (cantidad > 0) {
+      mostrar(`"${c.nombre}" tiene ${cantidad} producto(s). Cámbialos de categoría antes de eliminarla.`, true)
+      return
+    }
     const ok = await confirmar({
       titulo: 'Eliminar categoría',
-      mensaje:
-        cantidad === 0
-          ? `¿Eliminar la categoría "${c.nombre}"?`
-          : `¿Eliminar la categoría "${c.nombre}"? Sus ${cantidad} producto(s) NO se eliminan: quedarán como "${SIN_CATEGORIA}" hasta que les asignes otra categoría.`,
+      mensaje: `¿Eliminar la categoría "${c.nombre}"?`,
       textoConfirmar: 'Eliminar',
       peligroso: true,
     })
     if (!ok) return
-    if (edicion?.categoria?.id === c.id) setEdicion(null)
-    ejecutar(async () => {
-      await reasignarProductos(c.nombre, SIN_CATEGORIA)
-      await eliminarCategoria(c.id)
-    }, 'Categoría eliminada')
+    if (edicion?.categoria?.idCategoria === c.idCategoria) setEdicion(null)
+    ejecutar(() => eliminarCategoria(c.idCategoria), 'Categoría eliminada')
   }
 
   const termino = texto.trim().toLowerCase()
@@ -143,7 +138,6 @@ export default function AdminCategorias() {
                 <h2>Listado de categorías</h2>
                 <p className="muted">
                   {visibles.length === 1 ? '1 categoría listada' : `${visibles.length} categorías listadas`}
-                  {sinCategoria > 0 && ` · ${sinCategoria} producto(s) sin categoría`}
                 </p>
               </div>
             </div>
@@ -187,7 +181,7 @@ export default function AdminCategorias() {
                     const protegida = c.nombre === CATEGORIA_PROTEGIDA
                     const motivo = protegida ? 'La ruta /software depende de esta categoría' : ''
                     return (
-                      <tr key={c.id}>
+                      <tr key={c.idCategoria}>
                         <td>{c.nombre}</td>
                         <td>{conteo[c.nombre] ?? 0}</td>
                         <td className="actions">

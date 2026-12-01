@@ -3,6 +3,7 @@ package com.example.ms_usuario.service;
 import com.example.ms_usuario.config.DataInitializer;
 import com.example.ms_usuario.dto.PerfilActualizarDTO;
 import com.example.ms_usuario.dto.UsuarioActualizarDTO;
+import com.example.ms_usuario.dto.UsuarioAdminCrearDTO;
 import com.example.ms_usuario.dto.UsuarioRegistroDTO;
 import com.example.ms_usuario.model.TipoUsuario;
 import com.example.ms_usuario.model.Usuario;
@@ -14,6 +15,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
@@ -60,61 +62,77 @@ public class UsuarioService {
                 ));
     }
 
-    // registrar un usuario nuevo con rol cliente
+    // registrar un usuario nuevo con rol cliente (registro publico)
     public Usuario registrar(UsuarioRegistroDTO datos) {
 
-        if (datos == null
-                || datos.email() == null || datos.email().isBlank()
-                || datos.password() == null || datos.password().isBlank()
-                || datos.nombre() == null || datos.nombre().isBlank()
-                || datos.apellido() == null || datos.apellido().isBlank()) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Debe completar todos los campos"
-            );
+        if (datos == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debe completar todos los campos");
         }
 
-        String email = normalizarEmail(datos.email());
+        validarObligatorios(datos.email(), datos.password(), datos.nombre(), datos.apellido());
+        TipoUsuario tipoCliente = buscarTipo(DataInitializer.ROL_CLIENTE);
+
+        return crear(datos.email(), datos.password(), datos.nombre(), datos.apellido(), tipoCliente,
+                datos.run(), datos.fechaNacimiento(), datos.region(), datos.comuna(), datos.direccion(), true);
+    }
+
+    // crear un usuario con cualquier rol como administrador
+    public Usuario crearComoAdmin(UsuarioAdminCrearDTO datos) {
+
+        if (datos == null || estaVacio(datos.rol())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debe completar todos los campos");
+        }
+
+        validarObligatorios(datos.email(), datos.password(), datos.nombre(), datos.apellido());
+
+        return crear(datos.email(), datos.password(), datos.nombre(), datos.apellido(), buscarTipo(datos.rol()),
+                datos.run(), datos.fechaNacimiento(), datos.region(), datos.comuna(), datos.direccion(),
+                datos.activo() == null || datos.activo());
+    }
+
+    private Usuario crear(
+            String emailCrudo, String password, String nombre, String apellido, TipoUsuario tipo,
+            String run, LocalDate fechaNacimiento, String region, String comuna, String direccion,
+            boolean activo) {
+
+        String email = normalizarEmail(emailCrudo);
 
         validarEmail(email);
-        validarPassword(datos.password());
-        validarNombreApellido(datos.nombre(), datos.apellido());
+        validarPassword(password);
+        validarNombreApellido(nombre, apellido);
 
         if (usuarioRepository.existsById(email)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "El correo ya está registrado"
+                    "Ya existe una cuenta con ese correo"
             );
         }
-
-        TipoUsuario tipoCliente = tipoUsuarioRepository
-                .findByDescripcionIgnoreCase(DataInitializer.ROL_CLIENTE)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.INTERNAL_SERVER_ERROR,
-                        "No existe el tipo de usuario Cliente"
-                ));
 
         Usuario usuario = new Usuario();
 
         usuario.setEmail(email);
-        usuario.setPassword(passwordEncoder.encode(datos.password()));
-        usuario.setNombre(datos.nombre().trim());
-        usuario.setApellido(datos.apellido().trim());
-        usuario.setTipoUsuario(tipoCliente);
+        usuario.setPassword(passwordEncoder.encode(password));
+        usuario.setNombre(nombre.trim());
+        usuario.setApellido(apellido.trim());
+        usuario.setTipoUsuario(tipo);
+        usuario.setActivo(activo);
+        usuario.setFechaNacimiento(fechaNacimiento);
+        aplicarDireccion(usuario, region, comuna, direccion);
+        aplicarRun(usuario, run);
 
         return usuarioRepository.save(usuario);
     }
 
-    // actualizar nombre apellido y tipo de un usuario como administrador
+    // actualizar los datos de un usuario como administrador
+    // los campos opcionales que llegan en null no se modifican
     public Usuario actualizar(String email, UsuarioActualizarDTO datos, String emailSesion) {
 
         Usuario usuario = buscarPorEmail(email);
 
         if (datos == null
-                || datos.nombre() == null || datos.nombre().isBlank()
-                || datos.apellido() == null || datos.apellido().isBlank()
-                || datos.idTipoUsuario() == null) {
+                || estaVacio(datos.nombre())
+                || estaVacio(datos.apellido())
+                || (datos.idTipoUsuario() == null && estaVacio(datos.rol()))) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -124,26 +142,56 @@ public class UsuarioService {
 
         validarNombreApellido(datos.nombre(), datos.apellido());
 
-        TipoUsuario tipoUsuario = tipoUsuarioRepository
-                .findById(datos.idTipoUsuario())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "El tipo de usuario indicado no existe"
-                ));
+        // el rol puede venir como id o como texto (ADMINISTRADOR, VENDEDOR, CLIENTE)
+        TipoUsuario tipoUsuario = datos.idTipoUsuario() != null
+                ? tipoUsuarioRepository
+                        .findById(datos.idTipoUsuario())
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                "El tipo de usuario indicado no existe"
+                        ))
+                : buscarTipo(datos.rol());
+
+        boolean esMismo = esMismoUsuario(usuario.getEmail(), emailSesion);
 
         // un administrador no puede quitarse su propio rol y dejar el sistema sin acceso
-        if (esMismoUsuario(usuario.getEmail(), emailSesion)
-                && !DataInitializer.ROL_ADMINISTRADOR.equalsIgnoreCase(tipoUsuario.getDescripcion())) {
-
+        if (esMismo && !DataInitializer.ROL_ADMINISTRADOR.equalsIgnoreCase(tipoUsuario.getDescripcion())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "No puedes quitarte tu propio rol de administrador"
             );
         }
 
+        // ni desactivar su propia cuenta
+        if (esMismo && Boolean.FALSE.equals(datos.activo())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "No puedes desactivar tu propia cuenta"
+            );
+        }
+
         usuario.setNombre(datos.nombre().trim());
         usuario.setApellido(datos.apellido().trim());
         usuario.setTipoUsuario(tipoUsuario);
+
+        if (datos.activo() != null) {
+            usuario.setActivo(datos.activo());
+        }
+        if (datos.fechaNacimiento() != null) {
+            usuario.setFechaNacimiento(datos.fechaNacimiento());
+        }
+        if (datos.run() != null) {
+            aplicarRun(usuario, datos.run());
+        }
+        if (datos.region() != null || datos.comuna() != null || datos.direccion() != null) {
+            aplicarDireccion(usuario, datos.region(), datos.comuna(), datos.direccion());
+        }
+
+        // cambiar la contrasena solo si viene informada
+        if (!estaVacio(datos.password())) {
+            validarPassword(datos.password());
+            usuario.setPassword(passwordEncoder.encode(datos.password()));
+        }
 
         return usuarioRepository.save(usuario);
     }
@@ -153,9 +201,7 @@ public class UsuarioService {
 
         Usuario usuario = buscarPorEmail(email);
 
-        if (datos == null
-                || datos.nombre() == null || datos.nombre().isBlank()
-                || datos.apellido() == null || datos.apellido().isBlank()) {
+        if (datos == null || estaVacio(datos.nombre()) || estaVacio(datos.apellido())) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -168,8 +214,12 @@ public class UsuarioService {
         usuario.setNombre(datos.nombre().trim());
         usuario.setApellido(datos.apellido().trim());
 
+        if (datos.region() != null || datos.comuna() != null || datos.direccion() != null) {
+            aplicarDireccion(usuario, datos.region(), datos.comuna(), datos.direccion());
+        }
+
         // cambiar la contrasena solo si viene informada
-        if (datos.password() != null && !datos.password().isBlank()) {
+        if (!estaVacio(datos.password())) {
             validarPassword(datos.password());
             usuario.setPassword(passwordEncoder.encode(datos.password()));
         }
@@ -191,6 +241,60 @@ public class UsuarioService {
         }
 
         usuarioRepository.delete(usuario);
+    }
+
+    private void validarObligatorios(String email, String password, String nombre, String apellido) {
+        if (estaVacio(email) || estaVacio(password) || estaVacio(nombre) || estaVacio(apellido)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Debe completar todos los campos"
+            );
+        }
+    }
+
+    private TipoUsuario buscarTipo(String descripcion) {
+        return tipoUsuarioRepository
+                .findByDescripcionIgnoreCase(descripcion.trim())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "El tipo de usuario " + descripcion + " no existe"
+                ));
+    }
+
+    private void aplicarRun(Usuario usuario, String run) {
+
+        if (estaVacio(run)) {
+            usuario.setRun(null);
+            return;
+        }
+
+        // mismo formato que el frontend: sin puntos ni guion y con K mayuscula
+        String limpio = run.replaceAll("[.\\-\\s]", "").toUpperCase(Locale.ROOT);
+
+        if (!limpio.matches("^\\d{7,8}[0-9K]$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El RUN no es valido");
+        }
+
+        if (usuarioRepository.existsByRunAndEmailNot(limpio, usuario.getEmail())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una cuenta registrada con ese RUN");
+        }
+
+        usuario.setRun(limpio);
+    }
+
+    private void aplicarDireccion(Usuario usuario, String region, String comuna, String direccion) {
+
+        if (direccion != null && direccion.trim().length() > 300) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La direccion no puede superar 300 caracteres");
+        }
+
+        usuario.setRegion(estaVacio(region) ? null : region.trim());
+        usuario.setComuna(estaVacio(comuna) ? null : comuna.trim());
+        usuario.setDireccion(estaVacio(direccion) ? null : direccion.trim());
+    }
+
+    private boolean estaVacio(String texto) {
+        return texto == null || texto.isBlank();
     }
 
     private boolean esMismoUsuario(String email, String emailSesion) {
@@ -225,12 +329,13 @@ public class UsuarioService {
         }
     }
 
+    // mismos limites que el frontend: nombre hasta 50 y apellidos hasta 100
     private void validarNombreApellido(String nombre, String apellido) {
 
-        if (nombre.trim().length() > 30 || apellido.trim().length() > 30) {
+        if (nombre.trim().length() > 50 || apellido.trim().length() > 100) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "El nombre y el apellido no pueden superar 30 caracteres"
+                    "El nombre no puede superar 50 caracteres y el apellido 100"
             );
         }
     }

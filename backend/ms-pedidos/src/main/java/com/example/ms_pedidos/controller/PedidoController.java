@@ -1,5 +1,6 @@
 package com.example.ms_pedidos.controller;
 
+import com.example.ms_pedidos.dto.CrearPedidoRequest;
 import com.example.ms_pedidos.config.UsuarioAutenticado;
 import com.example.ms_pedidos.dto.ActualizarEstadoPedidoRequest;
 import com.example.ms_pedidos.dto.PedidoResponse;
@@ -25,11 +26,12 @@ public class PedidoController {
     // crear pedido desde mi carrito
     @PostMapping
     public ResponseEntity<PedidoResponse> crearPedido(
-            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @RequestBody(required = false) CrearPedidoRequest datos) {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(pedidoService.crearPedido(usuario.email()));
+                .body(pedidoService.crearPedido(usuario.email(), datos));
     }
 
     // consultar historial de mis pedidos

@@ -3,6 +3,7 @@ import { Cargando, ErrorApiMensaje } from '../components/MensajeEstado'
 import { useCarga } from '../hooks/useCarga'
 import { useTitulo } from '../hooks/useTitulo'
 import { listarProductos } from '../services/productos'
+import { estaActivo } from '../utils/formato'
 
 export default function Categorias() {
   useTitulo('Categorías | APEKEYS')
@@ -10,7 +11,7 @@ export default function Categorias() {
 
   // Cuenta cuántos productos activos tiene cada categoría.
   const conteo: Record<string, number> = {}
-  for (const p of datos ?? []) if (p.activo) conteo[p.categoria] = (conteo[p.categoria] ?? 0) + 1
+  for (const p of datos ?? []) if (estaActivo(p)) conteo[p.categoria.nombre] = (conteo[p.categoria.nombre] ?? 0) + 1
   const nombres = Object.keys(conteo).sort((a, b) => a.localeCompare(b, 'es'))
 
   return (
