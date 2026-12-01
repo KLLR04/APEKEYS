@@ -2,3 +2,6 @@ target/
 *.log
 .idea/
 .vscode/
+.env*
+!.env.prod.example
+*.pem
