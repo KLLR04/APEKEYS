@@ -1,4 +1,4 @@
-// Tipos que describen la forma de los datos de db.json.
+// Tipos que usan las páginas. Los servicios (src/services) traducen a esta forma lo que entrega la API.
 // TypeScript solo los usa al escribir/compilar: en el navegador desaparecen.
 
 export type Rol = 'admin' | 'cliente' | 'vendedor'
@@ -24,7 +24,8 @@ export interface Producto {
 }
 
 export interface Usuario {
-  id: number
+  // En el backend el usuario se identifica por su correo: el id es el email.
+  id: string
   run: string
   nombre: string
   apellidos: string
@@ -52,7 +53,7 @@ export interface LineaOrden {
 
 export interface Orden {
   id: number
-  usuarioId: number
+  usuarioId: string
   usuario: string
   fecha: string
   total: number

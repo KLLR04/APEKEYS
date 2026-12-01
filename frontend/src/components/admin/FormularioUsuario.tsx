@@ -17,7 +17,7 @@ interface Props {
   usuario: Usuario | null // null = usuario nuevo
   usuarios: Usuario[]
   regiones: Region[]
-  sesionId: number
+  sesionId: string
   esUltimoAdmin: (u: Usuario) => boolean
   onGuardar: (datos: Omit<Usuario, 'id'>) => Promise<boolean>
   onCancelar: () => void

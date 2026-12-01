@@ -12,6 +12,7 @@ import { listarProductos } from '../src/services/productos'
 import { claseControl } from '../src/utils/formulario'
 import { validarCorreo } from '../src/utils/validaciones'
 import type { Producto, Sesion } from '../src/types'
+import { productoApi } from './apiFalsa'
 
 afterEach(cleanup)
 
@@ -40,7 +41,7 @@ function dibujarTarjeta(p: Producto, usuario: Sesion | null, agregar = jasmine.c
 }
 
 describe('<TarjetaProducto />', () => {
-  const cliente: Sesion = { id: 7, nombre: 'Ana', apellidos: 'Pérez', email: 'ana@duoc.cl', rol: 'cliente' }
+  const cliente: Sesion = { id: 'ana@duoc.cl', nombre: 'Ana', apellidos: 'Pérez', email: 'ana@duoc.cl', rol: 'cliente' }
 
   it('muestra nombre, descuento y enlace a la ficha', () => {
     dibujarTarjeta(producto, cliente)
@@ -117,7 +118,7 @@ describe('useFormulario (estado del formulario)', () => {
 
 describe('servicios de la API (fetch simulado)', () => {
   it('listarProductos pide /api/productos y devuelve el JSON', async () => {
-    const espia = spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify([producto]), { status: 200 }))
+    const espia = spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify([productoApi(producto)]), { status: 200 }))
     const lista = await listarProductos()
     expect(espia.calls.mostRecent().args[0]).toBe('/api/productos')
     expect(lista[0].nombre).toBe('Juego de prueba')
@@ -125,6 +126,6 @@ describe('servicios de la API (fetch simulado)', () => {
 
   it('traduce un error de conexión a un mensaje claro', async () => {
     spyOn(window, 'fetch').and.rejectWith(new TypeError('Failed to fetch'))
-    await expectAsync(listarProductos()).toBeRejectedWithError(/npm run api/)
+    await expectAsync(listarProductos()).toBeRejectedWithError(/No se pudo conectar con el backend/)
   })
 })
